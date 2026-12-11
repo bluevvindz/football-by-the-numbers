@@ -167,26 +167,53 @@ def myths(con, g: pd.DataFrame, eras: list[dict]) -> dict:
     out["fourth_down"] = rows
     reg = g[(g.game_type == "REG") & g.result.notna()].copy()
     # dome teams in the cold (outdoor games at 35F or colder), vs the point spread
-    dome_teams = set(reg[reg.roof.isin(["dome", "closed"])].groupby("home_team").size().loc[lambda s: s > 40].index)
+    # a "dome team" is judged season by season: most of its home games that season were under a fixed or closed roof
+    hr = reg[reg.location == "Home"].assign(indoor=lambda z: z.roof.isin(["dome", "closed"]))
+    dome_ts = set(hr.groupby(["home_team", "season"]).indoor.mean().loc[lambda s: s > 0.5].index)
     cold = reg[(reg.temp <= 35) & (reg.roof == "outdoors") & reg.spread_line.notna()].copy()
-    cold["away_dome"] = cold.away_team.isin(dome_teams)
+    cold["away_dome"] = [(a, s_) in dome_ts for a, s_ in zip(cold.away_team, cold.season)]
     cold["vs_spread"] = cold.result - cold.spread_line   # home margin beyond the line
-    out["cold"] = {"from": int(cold.season.min()), "to": int(cold.season.max()),
-                   "dome_visitors": {"games": int(cold.away_dome.sum()), "home_margin": round(float(cold[cold.away_dome].result.mean()), 2),
-                                     "home_vs_spread": round(float(cold[cold.away_dome].vs_spread.mean()), 2)},
-                   "other_visitors": {"games": int((~cold.away_dome).sum()), "home_margin": round(float(cold[~cold.away_dome].result.mean()), 2),
-                                      "home_vs_spread": round(float(cold[~cold.away_dome].vs_spread.mean()), 2)}}
+
+    def grp(z):
+        dv, ov = z[z.away_dome], z[~z.away_dome]
+        se = float(np.sqrt(dv.vs_spread.var() / max(len(dv), 1) + ov.vs_spread.var() / max(len(ov), 1))) if len(dv) > 1 else None
+        return {"dome_visitors": {"games": int(len(dv)), "home_margin": round(float(dv.result.mean()), 2) if len(dv) else None,
+                                  "home_vs_spread": round(float(dv.vs_spread.mean()), 2) if len(dv) else None},
+                "other_visitors": {"games": int(len(ov)), "home_margin": round(float(ov.result.mean()), 2),
+                                   "home_vs_spread": round(float(ov.vs_spread.mean()), 2)},
+                "gap_vs_spread": round(float(dv.vs_spread.mean() - ov.vs_spread.mean()), 2) if len(dv) else None,
+                "gap_se": round(se, 2) if se else None}
+    out["cold"] = {"from": int(cold.season.min()), "to": int(cold.season.max()), **grp(cold),
+                   "by_era": [{"era": e["name"], **grp(cold[(cold.season >= e["from"]) & (cold.season <= e["to"])])}
+                              for e in eras if ((cold.season >= e["from"]) & (cold.season <= e["to"]) & cold.away_dome).sum() >= 15]}
     # Thursday games: home edge vs other days (from 2012, when Thursday games became weekly)
-    h = reg[(reg.season >= 2012) & (reg.location == "Home")]
-    thu = h.weekday == "Thursday"
-    out["thursday"] = {"from": 2012, "thursday": {"games": int(thu.sum()), "home_win": round(float((h[thu].result > 0).mean()), 3)},
-                       "other": {"games": int((~thu).sum()), "home_win": round(float((h[~thu].result > 0).mean()), 3)}}
+    # leave out the season opener and Thanksgiving, which are Thursday games with fixed or special hosts
+    h = reg[(reg.season >= 2012) & (reg.location == "Home")].copy()
+    gd = pd.to_datetime(h.gameday)
+    special = (h.week == 1) | ((gd.dt.month == 11) & (gd.dt.day >= 22) & (gd.dt.day <= 28))
+    thu = (h.weekday == "Thursday") & ~special
+    oth = h.weekday != "Thursday"
+
+    def tw(z, m1, m2):
+        return {"thursday": {"games": int(m1.sum()), "home_win": round(float((z[m1].result > 0).mean()), 3)},
+                "other": {"games": int(m2.sum()), "home_win": round(float((z[m2].result > 0).mean()), 3)}}
+    out["thursday"] = {"from": 2012, **tw(h, thu, oth),
+                       "by_era": [{"era": e["name"], **tw(h, thu & h.season.between(e["from"], e["to"]), oth & h.season.between(e["from"], e["to"]))}
+                                  for e in eras if (thu & h.season.between(e["from"], e["to"])).sum() >= 30]}
     # rest edge
     h = reg[(reg.season >= 2006) & (reg.location == "Home")].copy()
     h["rd"] = h.home_rest - h.away_rest
-    out["rest"] = {"from": 2006, "home_4plus_more": {"games": int((h.rd >= 4).sum()), "home_margin": round(float(h[h.rd >= 4].result.mean()), 2)},
-                   "equal": {"games": int((h.rd == 0).sum()), "home_margin": round(float(h[h.rd == 0].result.mean()), 2)},
-                   "home_4plus_less": {"games": int((h.rd <= -4).sum()), "home_margin": round(float(h[h.rd <= -4].result.mean()), 2)}}
+    h["vs_spread"] = h.result - h.spread_line
+
+    def rg(z):
+        o = {}
+        for k, m_ in (("home_4plus_more", z.rd >= 4), ("equal", z.rd == 0), ("home_4plus_less", z.rd <= -4)):
+            o[k] = {"games": int(m_.sum()), "home_margin": round(float(z[m_].result.mean()), 2),
+                    "home_vs_spread": round(float(z[m_].vs_spread.mean()), 2)}
+        return o
+    out["rest"] = {"from": 2006, **rg(h),
+                   "by_era": [{"era": e["name"], **rg(h[h.season.between(e["from"], e["to"])])}
+                              for e in eras if ((h.rd >= 4) & h.season.between(e["from"], e["to"])).sum() >= 30]}
     return out
 
 
@@ -206,17 +233,28 @@ def player_seasons(con) -> pd.DataFrame:
     return q
 
 
-def players(ps: pd.DataFrame, roster: pd.DataFrame, contracts: pd.DataFrame, season: int, last_full: int) -> dict:
+def players(ps: pd.DataFrame, roster: pd.DataFrame, contracts: pd.DataFrame, season: int, last_full: int, eras: list[dict]) -> dict:
     mins = {"QB": 200, "RB": 100, "REC": 50}
     labels = {"QB": "Quarterbacks (per dropback)", "RB": "Running backs (per designed run)", "REC": "Pass catchers (per target)"}
     repeat = []
     for role, m in mins.items():
-        x = ps[(ps.role == role) & (ps.n >= m) & (ps.season < season) & (ps.season >= 2006)][["season", "pid", "per_play"]]
+        x = ps[(ps.role == role) & (ps.n >= m) & (ps.season < season) & (ps.season >= 2006)][["season", "pid", "team", "per_play"]].copy()
+        # compare each player with his season's league average, so league-wide shifts don't count as "carrying over"
+        x["per_play"] = x.per_play - x.groupby("season").per_play.transform("mean")
         y = x.copy()
         y["season"] -= 1
         j = x.merge(y, on=["season", "pid"], suffixes=("", "_next"))
+        by_era = []
+        for e in eras:
+            z = j[(j.season >= e["from"]) & (j.season <= e["to"])]
+            if len(z) >= 40:
+                by_era.append({"era": e["name"], "pairs": int(len(z)), "r": round(float(z.per_play.corr(z.per_play_next)), 3)})
+        same = j[j.team == j.team_next]
         repeat.append({"role": role, "label": labels[role], "pairs": int(len(j)), "r": round(float(j.per_play.corr(j.per_play_next)), 3),
-                       "min_plays": m})
+                       "r_same_team": round(float(same.per_play.corr(same.per_play_next)), 3) if len(same) > 40 else None,
+                       "r_new_team": round(float(j[j.team != j.team_next].per_play.corr(j[j.team != j.team_next].per_play_next)), 3)
+                       if (j.team != j.team_next).sum() > 40 else None,
+                       "first_season": int(j.season.min()), "min_plays": m, "by_era": by_era})
     pos = roster.set_index("gsis_id").position.to_dict()
     leaders = {}
     for S in (season, season - 1):
@@ -257,44 +295,7 @@ def players(ps: pd.DataFrame, roster: pd.DataFrame, contracts: pd.DataFrame, sea
     return {"repeat": repeat, "leaders": leaders, "qb_value": val, "rb_age": ages}
 
 
-# --------------------------------------------------------------- combine
-
-def combine(ps: pd.DataFrame, roster: pd.DataFrame, cmb: pd.DataFrame, season: int) -> dict:
-    """Does a fast 40 lead to production? WRs, TEs and RBs at the Combine, first four NFL seasons."""
-    gs = roster.dropna(subset=["pfr_id"]).drop_duplicates("pfr_id").set_index("pfr_id").gsis_id.to_dict()
-    out = {}
-    spec = {"WR": ("REC", 100, "targets", [4.0, 4.4, 4.5, 4.6, 5.3]), "TE": ("REC", 60, "targets", [4.3, 4.6, 4.75, 4.9, 5.5]),
-            "RB": ("RB", 150, "carries", [4.0, 4.45, 4.55, 4.65, 5.3])}
-    last_class = season - 5   # four full seasons to judge
-    for pos, (role, need, unit, bins) in spec.items():
-        c = cmb[(cmb.pos == pos) & cmb.forty.notna() & cmb.pfr_id.notna() & (cmb.season >= 2006) & (cmb.season <= last_class)].copy()
-        c["pid"] = c.pfr_id.map(gs)
-        p = ps[ps.role == role][["pid", "season", "n", "epa"]]
-        m = c.merge(p, on="pid", how="left", suffixes=("_c", ""))
-        m = m[(m.season.isna()) | ((m.season >= m.season_c) & (m.season < m.season_c + 4))]
-        tot = m.groupby(["pfr_id", "forty", "season_c", "draft_ovr"], dropna=False).agg(n=("n", "sum"), epa=("epa", "sum")).reset_index()
-        tot["n"] = tot.n.fillna(0)
-        tot["drafted"] = tot.draft_ovr.notna()
-        tot["bucket"] = pd.cut(tot.forty, bins)
-        buckets = []
-        for b, z in tot.groupby("bucket", observed=True):
-            buckets.append({"from": float(b.left), "to": float(b.right), "players": int(len(z)), "drafted": round(float(z.drafted.mean()), 3),
-                            "reached": round(float((z.n >= need).mean()), 3)})
-        played = tot[tot.n >= need].copy()
-        played["per"] = played.epa / played.n
-        # efficiency vs 40 time, holding draft slot fixed (OLS on 40 and log pick)
-        pl = played.dropna(subset=["draft_ovr"])
-        coef = None
-        if len(pl) >= 40:
-            X = np.column_stack([np.ones(len(pl)), pl.forty, np.log(pl.draft_ovr)])
-            b, *_ = np.linalg.lstsq(X, pl.per.to_numpy(), rcond=None)
-            resid = pl.per.to_numpy() - X @ b
-            se = np.sqrt(np.diag(np.linalg.inv(X.T @ X)) * (resid @ resid) / (len(pl) - 3))
-            coef = {"forty": round(float(b[1]), 4), "forty_se": round(float(se[1]), 4)}
-        out[pos] = {"classes": [2006, last_class], "players": int(len(tot)), "threshold": need, "unit": unit, "buckets": buckets,
-                    "played": int(len(played)), "corr_forty_efficiency": round(float(played.forty.corr(played.per)), 3) if len(played) > 20 else None,
-                    "holding_pick": coef}
-    return out
+# Combine results are not used: nflverse's combine file comes from Pro Football Reference, whose terms forbid this use.
 
 
 # ------------------------------------------------------------------ refs
@@ -344,8 +345,15 @@ def refs(con, g: pd.DataFrame, season: int, last_full: int, iters: int = 1000) -
                          for i, r in z.iterrows()]
     share = x.groupby("season").apply(lambda z: z.hflags.sum() / z.nflags.sum(), include_groups=False)
     # single accepted flags that swung win probability: only plays wiped out by the penalty, so the swing is the flag alone
-    sw = con.sql("""select season, week, game_id, home_team, away_team, qtr, time, penalty_team, penalty_type, wpa
-                    from pbp where penalty=1 and play_type='no_play' and wpa is not null and season_type='REG' and season >= 2015""").df()
+    sw = con.sql("""select season, week, game_id, home_team, away_team, posteam, qtr, time, penalty_team, penalty_type, wpa, "desc"
+                    from pbp where penalty=1 and play_type='no_play' and wpa is not null and posteam is not null
+                    and season_type='REG' and season >= 2015""").df()
+    # keep plays the flag wiped out ("No Play"/"NULLIFIED") and pre-snap flags; drop any where something else happened on the play
+    action = sw["desc"].str.contains(r"RECOVERED|FUMBLES|INTERCEPTED|TOUCHDOWN|field goal|punts|kicks|pass |up the middle|left end|right end|"
+                                     r"left tackle|right tackle|left guard|right guard|scrambles|sacked", case=False, regex=True)
+    wiped = sw["desc"].str.contains(r"No Play|NULLIFIED", case=False, regex=True)
+    sw = sw[wiped | ~action].copy()
+    sw["home_change"] = np.where(sw.posteam == sw.home_team, sw.wpa, -sw.wpa)
     sw["swing"] = sw.wpa.abs()
     games = int(con.sql("select count(distinct game_id) from pbp where season_type='REG' and season >= 2015").fetchall()[0][0])
     big = sw.groupby("game_id").swing.max()
@@ -356,7 +364,7 @@ def refs(con, g: pd.DataFrame, season: int, last_full: int, iters: int = 1000) -
                        "flags_10": int((sw.swing >= 0.10).sum()),
                        "flags_10_pi": int(((sw.swing >= 0.10) & (sw.penalty_type == "Defensive Pass Interference")).sum()),
                        "top": [{"season": int(r.season), "week": int(r.week), "home": r.home_team, "away": r.away_team, "qtr": int(r.qtr),
-                                "time": r.time, "team": r.penalty_team, "penalty": r.penalty_type, "swing": round(float(r.wpa), 3)}
+                                "time": r.time, "team": r.penalty_team, "penalty": r.penalty_type, "swing": round(float(r.home_change), 3)}
                                for r in top.itertuples()]}}
 
 
@@ -469,11 +477,12 @@ def market(g: pd.DataFrame, eras: list[dict]) -> dict:
         z = z[z[col] != 0]
         k, n = int((z[col] > 0).sum()), int(len(z))
         se = (0.25 / n) ** 0.5 if n else 0
-        return {"games": n, "share": round(k / n, 4) if n else None, "lo": round(k / n - 1.96 * se, 4) if n else None,
-                "hi": round(k / n + 1.96 * se, 4) if n else None}
+        z_ = 2.73   # 95% range widened for 8 situations tested at once (Bonferroni)
+        return {"games": n, "share": round(k / n, 4) if n else None, "lo": round(k / n - z_ * se, 4) if n else None,
+                "hi": round(k / n + z_ * se, 4) if n else None}
 
     sits = [("Home team covers the spread", x, "cover"), ("Home underdog covers", x[(x.spread_line < 0) & (x.location == "Home")], "cover"),
-            ("Home favorite of 10+ covers", x[x.spread_line >= 10], "cover"), ("Over hits", x, "ou"),
+            ("Home favorite of 10+ covers", x[(x.spread_line >= 10) & (x.location == "Home")], "cover"), ("Over hits", x, "ou"),
             ("Over hits, prime-time games", x[x.prime], "ou"), ("Over hits, division games", x[x.div_game == 1], "ou"),
             ("Over hits, outdoors with 15+ mph wind", x[(x.wind >= 15) & (x.roof == "outdoors")], "ou"),
             ("Over hits, outdoors at 32°F or colder", x[(x.temp <= 32) & (x.roof == "outdoors")], "ou")]
@@ -485,7 +494,10 @@ def market(g: pd.DataFrame, eras: list[dict]) -> dict:
             if len(ze) >= 30:
                 r["by_era"].append({"era": e["name"], **rate(ze, col)})
         rows.append(r)
+    outd = x[x.roof == "outdoors"]
+    recent = outd[outd.season >= 2020]
     return {"from": int(x.season.min()), "to": int(x.season.max()), "games": int(len(x)), "situations": rows,
+            "weather_missing_since_2020": round(float(recent.wind.isna().mean()), 3) if len(recent) else None,
             "spread_miss": round(float((x.result - x.spread_line).abs().mean()), 2),
             "total_miss": round(float((x.total - x.total_line).abs().mean()), 2),
             "margin_3": round(float((x.result.abs() == 3).mean()), 4), "margin_7": round(float((x.result.abs() == 7).mean()), 4)}

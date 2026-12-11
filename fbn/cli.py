@@ -14,7 +14,7 @@ import traceback
 
 from fbn.core import Http, SourceResult, State, data_dir, load_sources_config, log, table_root, utcnow
 
-TABLES = ["schedules", "combine", "contracts", "players"]
+TABLES = ["schedules", "contracts", "players"]
 
 
 def make_http(offline: bool):

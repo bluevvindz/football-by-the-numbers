@@ -2,7 +2,7 @@
 # or when its raw table is missing (the private cache can expire). stale_after_hours drives the
 # freshness alert.
 
-nflverse:        # nflverse data releases, CC BY 4.0: play-by-play, schedules, combine, contracts, players
+nflverse:        # nflverse data releases, CC BY 4.0: play-by-play, schedules, contracts, players
   enabled: true
   cadence_hours: 5           # nflverse rebuilds the current season nightly in season
   stale_after_hours: 72

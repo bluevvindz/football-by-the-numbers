@@ -1,5 +1,5 @@
 """nflverse data releases (github.com/nflverse/nflverse-data), CC BY 4.0: play-by-play, schedules
-(scores, referees, closing lines), the NFL Scouting Combine, contracts (OverTheCap via nflverse) and
+(scores, referees, closing lines), contracts (OverTheCap via nflverse) and
 player IDs. Downloaded from GitHub release assets, no key.
 
 Play-by-play is one file per season. Past seasons are fetched once (when missing from the store, or
@@ -29,8 +29,6 @@ SMALL = {
                   {"game_id", "season", "game_type", "week", "gameday", "gametime", "home_team", "away_team",
                    "home_score", "away_score", "result", "location", "home_rest", "away_rest", "home_moneyline",
                    "away_moneyline", "spread_line", "referee", "roof", "temp", "weekday", "div_game"}, 7_000),
-    "combine": (f"{BASE}/combine/combine.parquet", "parquet",
-                {"season", "pfr_id", "player_name", "pos", "forty", "draft_round", "draft_ovr"}, 8_000),
     "contracts": (f"{BASE}/contracts/historical_contracts.parquet", "parquet",
                   {"player", "position", "team", "year_signed", "years", "apy", "apy_cap_pct", "gsis_id"}, 40_000),
     "players": (f"{BASE}/players/players.parquet", "parquet",

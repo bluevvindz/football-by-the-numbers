@@ -31,7 +31,7 @@ def data_dir() -> Path:
 # carries betting lines we never publish per game, and contracts come from OverTheCap, whose terms we
 # have not confirmed. So every raw table lives in the private store (an Actions cache) and is simply
 # downloaded again if the cache expires. The public data branch carries only derived figures.
-PRIVATE_TABLES: set[str] = {"pbp", "ftn", "schedules", "combine", "contracts", "players"}
+PRIVATE_TABLES: set[str] = {"pbp", "ftn", "schedules", "contracts", "players"}
 
 
 def private_dir() -> Path:

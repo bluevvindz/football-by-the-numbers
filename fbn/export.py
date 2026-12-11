@@ -13,7 +13,7 @@ import pandas as pd
 
 from fbn.core import public_dir, utcnow
 
-ATTRIBUTION = ("Play-by-play, schedules, scores, Combine results and player IDs: nflverse (CC BY 4.0). "
+ATTRIBUTION = ("Play-by-play, schedules, scores and player IDs: nflverse (CC BY 4.0). "
                "Play types (play action, screens, RPOs, motion, blitzes): FTN Data via nflverse (CC BY-SA 4.0). "
                "Contracts: OverTheCap via nflverse. Not affiliated with the NFL or any team.")
 ET = ZoneInfo("America/New_York")
@@ -45,7 +45,7 @@ def update_log(d: pd.DataFrame, season: int, now: dt.datetime | None = None) -> 
         if pd.isna(r.result) and now < k:
             log["games"][r.game_id] = {"home": r.home_team, "away": r.away_team, "week": int(r.week), "kickoff": k.isoformat(),
                                        "p_home": round(float(r.p_model), 4), "logged_at": now.isoformat(),
-                                       "p_market": None if pd.isna(r.p_market) else round(float(r.p_market), 4)}
+                                       "p_market": None}   # market odds are added only after the game, never shown before kickoff
         elif rec and not pd.isna(r.result) and "result" not in rec:
             rec["result"] = int(r.result)
             if rec.get("p_market") is None and not pd.isna(r.p_market):

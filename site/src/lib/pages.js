@@ -8,6 +8,8 @@ const nick = (T, t) => (T[t] ? T[t].nickname : t);
 const prob = p => `${Math.round(p * 100)}%`;
 const hrefTeam = t => `/teams/${t.toLowerCase()}/`;
 const lastEra = d => d.meta.eras[d.meta.eras.length - 1].name;
+// An era label that starts where the data starts (e.g. "2006–2010" when a test begins in 2006).
+const eraFrom = (d, name, start) => { const e = d.meta.eras.find(x => x.name === name); return e && start > e.from ? `${start}–${e.to}` : name; };
 
 function gameCard(g, T) {
   const ph = g.p_home, fav = ph >= 0.5 ? g.home : g.away;
@@ -20,7 +22,7 @@ function gameCard(g, T) {
 
 export function home(d) {
   const T = teamIndex(d), st = [...d.teams.standings].sort((a, b) => b.over - a.over), m = d.meta;
-  const over = st.filter(t => t.over >= 1.5), under = st.filter(t => t.over <= -1.5);
+  const r1 = v => Math.round(v * 10) / 10, over = st.filter(t => r1(t.over) >= 1.5), under = st.filter(t => r1(t.over) <= -1.5);
   const L = d.luck.close.lucky;
   const next = d.games.filter(g => d.next_games.includes(g.game_id));
   const top = st[0], bottom = st[st.length - 1];
@@ -35,7 +37,7 @@ ${divBars(st.map(t => ({ label: `${t.team} ${rec(t)}`, value: t.over, note: `clo
 ${viewData(['Team', 'Record', 'Points for', 'Points against', 'Expected wins', 'Difference', 'One-score games'], st.map(t => [teamName(T, t.team), rec(t), t.pf, t.pa, fmt(t.expected_wins, 1), signed(t.over), `${t.close_w}-${t.close_l}`]))}
 <p class="src">Expected wins use the points formula (points for to the power 2.37, over the sum of both). Source: nflverse.</p>
 <div class="card"><p class="verdict">Does it last? Teams that win most of their close games don't keep doing it.</p>
-<p>Since ${d.luck.close.from}, ${L.team_seasons} teams won at least 75% of five or more one-score games. The next season they won ${pct(L.close_pct_next)} of their close games, and their overall win rate fell from ${pct(L.win)} to ${pct(L.win_next)}. <a href="/lucky/">What carries over and what doesn't →</a></p></div>
+<p>Since ${d.luck.close.from}, ${L.team_seasons} teams won at least 75% of five or more one-score games. The next season they won ${pct(L.close_pct_next)} of their close games, and their overall win rate fell from ${pct(L.win)} to ${pct(L.win_next)}. Some of that fall happens to any team coming off a great season, but the close-game record itself drops back to about half. <a href="/lucky/">What carries over and what doesn't →</a></p></div>
 ${next.length ? `<h2>This week: who our model favors</h2><p class="dim">Week ${m.next_week} games still to play. Win chances from our rating model, which picks the winner about ${pct(d.scorecard.overall.model.accuracy)} of the time. The betting market does better, and <a href="/scorecard/">we show that too</a>. <a href="/odds/">Pick any two teams →</a></p>
 <div class="games">${next.map(g => gameCard(g, T)).join('')}</div>` : ''}
 <h2>Explore</h2>
@@ -45,7 +47,7 @@ ${next.length ? `<h2>This week: who our model favors</h2><p class="dim">Week ${m
 <a class="card" href="/myths/" style="text-decoration:none"><h3>Football myths, tested</h3><p class="dim">Fourth downs, clutch teams, cold-weather dome teams, Thursday games, home field.</p></a>
 <a class="card" href="/tendencies/" style="text-decoration:none"><h3>Team tendencies</h3><p class="dim">Who runs play action, screens and RPOs, and who blitzes.</p></a>
 <a class="card" href="/market/" style="text-decoration:none"><h3>What the betting lines get right</h3><p class="dim">How point spreads and totals did, by situation. No picks.</p></a>
-<a class="card" href="/refs/" style="text-decoration:none"><h3>Referees and flags</h3><p class="dim">Crews call games differently. Here's how, and the flags that swung games.</p></a>
+<a class="card" href="/refs/" style="text-decoration:none"><h3>Referees and flags</h3><p class="dim">Crews call games differently. Here's how, and the flags with the biggest swings.</p></a>
 </div>
 <h2>Every team</h2>
 <div class="teamgrid">${d.teams.list.map(t => `<a href="${hrefTeam(t.team)}">${esc(t.name)}</a>`).join('')}</div>`;
@@ -54,6 +56,8 @@ ${next.length ? `<h2>This week: who our model favors</h2><p class="dim">Week ${m
 }
 
 // ---------------------------------------------------------------- odds
+
+const homeEven = M => { const pe = 1 / (1 + 10 ** (-M.hfa_elo / 400)), z = M.coef.intercept + M.coef.logit_elo * Math.log(pe / (1 - pe)); return 1 / (1 + Math.exp(-z)); };
 
 export function odds(d) {
   const T = teamIndex(d), m = d.meta, S = d.sim;
@@ -64,7 +68,7 @@ export function odds(d) {
   let simHtml = '';
   if (S) {
     const divs = [...new Set(d.teams.list.map(t => t.division))];
-    simHtml = `<h2>Playoff odds</h2><p class="dim">From playing out the ${S.games_left} remaining regular-season games ${fmt(S.sims)} times with the same win chances. Ties in the standings go to the better division record (for division titles) or conference record (for wild cards), then a coin flip. The league's full tiebreaker list is longer, so treat close cases as rough.</p>
+    simHtml = `<h2>Playoff odds</h2><p class="dim">From playing out the ${S.games_left} remaining regular-season games ${fmt(S.sims)} times with the same win chances. Ties in the standings go to the better division record (for division titles) or conference record (for wild cards), then a coin flip. The league's real tiebreakers start with head-to-head results, which we skip, so treat close cases as rough. Each team's strength is also held fixed for the rest of the season, which makes these odds a bit too sure of themselves: read "over 99%" as very likely, not certain.</p>
     <div class="grid2">${divs.map(dv => {
       const ts = d.teams.list.filter(t => t.division === dv).sort((a, b) => S.teams[b.team].mean_wins - S.teams[a.team].mean_wins);
       return `<div class="card"><h3>${esc(dv)}</h3>${table(['Team', 'Now', 'Projected wins', 'Playoffs', 'Division', 'Top seed'], ts.map(t => {
@@ -85,7 +89,7 @@ export function odds(d) {
 <div class="matchnum"><span id="mhp">50%</span><span id="map">50%</span></div>
 <div class="probbar"><span id="mhb" style="background:var(--neg);width:50%"></span><span id="mab" style="background:var(--pos);width:50%"></span></div>
 <p id="mtext" class="dim"></p>
-<p class="how">Built from two ratings: an Elo rating that moves after every game by how much a team won or lost by, and how many expected points a team adds per play, weighted toward recent games. Home field is worth about ${prob(0.5 + d.model.coef.intercept / 4)} vs 50% on its own. A team coming off extra rest gets a small bump.</p>
+<p class="how">Built from two ratings: an Elo rating that moves after every game by how much a team won or lost by, and how many expected points a team adds per play, weighted toward recent games. For two evenly rated teams, the model gives the home team ${prob(homeEven(d.model))}. That's a little more than home teams have actually won lately (see <a href="/myths/#home">home field</a>), and <a href="/scorecard/">our record</a> shows it. A team coming off extra rest gets a small bump.</p>
 </div>
 ${next.length ? `<h2>This week</h2><div class="games">${next.map(g => gameCard(g, T)).join('')}</div>` : ''}
 ${simHtml}
@@ -101,7 +105,8 @@ ${table(['#', 'Team', 'Record', 'Elo', 'Points added per play'], ranked.map((t, 
 
 export function scorecard(d) {
   const S = d.scorecard, o = S.overall, B = d.season_backtest, live = d.live, m = d.meta;
-  const eraRows = S.by_era.map(e => [e.era, `${pct(e.model.accuracy, 1)}`, `${pct(e.market.accuracy, 1)}`, fmt(e.model.games)]);
+  const eraName = e => eraFrom(d, e.era, S.from);
+  const eraRows = S.by_era.map(e => [eraName(e), `${pct(e.model.accuracy, 1)}`, `${pct(e.market.accuracy, 1)}`, fmt(e.model.games)]);
   const body = `
 <div class="kicker">Our record</div>
 <h1>How good is our model? Worse than the betting market.</h1>
@@ -111,10 +116,11 @@ export function scorecard(d) {
 <div class="card"><div class="stat">${pct(o.market.accuracy, 1)}</div><p>Betting market favorite, same games</p></div>
 <div class="card"><div class="stat">${live.games ? pct(live.right / live.games, 0) : 'Started'}</div><p>${live.games ? `Live since launch: ${live.right} of ${live.games} games, every pick posted before kickoff.` : `Our live record starts with this week's games. Every pick is saved before kickoff and never changed.`}</p></div>
 </div>
-<p class="how">Fair test: every season is predicted by a model fit only on earlier seasons, using only games played before each kickoff. Ties are left out. Market odds are the closing moneylines with the bookmaker's margin removed.</p>
+<p class="how">How we tested it: every season is predicted by a blend fit only on earlier seasons, using only games played before each kickoff. One honest caveat: the rating settings (how fast Elo moves, how quickly recent games fade) were chosen by us with all seasons in view, so the cleanest test is the live record, which starts now. Ties are left out. Market odds are the closing moneylines with the bookmaker's margin removed.</p>
+<p>Another way to grade forecasts is the Brier score, the average squared miss on the probability (lower is better; always saying 50% scores 0.25). Ours is ${o.model.brier.toFixed(3)}, the market's ${o.market.brier.toFixed(3)}.</p>
 <h2>By era</h2>
-${bars(S.by_era.flatMap(e => [{ label: `${e.era}: our model`, value: e.model.accuracy * 100, cls: 'neg', tip: `${e.era}: our model ${pct(e.model.accuracy, 1)} of ${fmt(e.model.games)} games` },
-    { label: `${e.era}: betting market`, value: e.market.accuracy * 100, cls: 'pos', tip: `${e.era}: market ${pct(e.market.accuracy, 1)}` }]), { xLabel: 'Share of games where the favorite won (%)', fmt: v => `${v.toFixed(1)}%`, min: 50, max: 72, left: 230 })}
+${bars(S.by_era.flatMap(e => [{ label: `${eraName(e)}: our model`, value: e.model.accuracy * 100, cls: 'neg', tip: `${eraName(e)}: our model ${pct(e.model.accuracy, 1)} of ${fmt(e.model.games)} games` },
+    { label: `${eraName(e)}: betting market`, value: e.market.accuracy * 100, cls: 'pos', tip: `${eraName(e)}: market ${pct(e.market.accuracy, 1)}` }]), { xLabel: 'Share of games where the favorite won (%)', fmt: v => `${v.toFixed(1)}%`, min: 50, max: 72, left: 230 })}
 ${viewData(['Era', 'Our model', 'Betting market', 'Games'], eraRows)}
 <p>The market beat us in every era.</p>
 <h2>Season by season</h2>
@@ -124,9 +130,9 @@ ${lines([{ name: 'Betting market', cls: 'b', points: S.by_season.map(s => [s.sea
 <h2>When it says 70%, does it happen 70% of the time?</h2>
 <div class="grid2"><div>${calibration([{ name: 'Our model', cls: 'a', bins: S.calibration }, { name: 'Betting market', cls: 'b', bins: S.calibration_market }])}</div>
 <div><p class="how">How to read it: each dot groups games where a forecaster gave the home team about the same chance. On the dashed line, things happened exactly as often as predicted. Blue is our model, orange is the market.</p>
-<p>Both track the line closely. When our model and the market picked different winners (${fmt(S.disagree.games)} games), our pick won ${fmt(S.disagree.model_right)} times, ${pct(S.disagree.model_right / S.disagree.games)}.</p></div></div>
+<p>Both stay close to the line. Ours runs a few points high in the middle, mostly because it gives home teams more credit than they've earned since 2019. When our model and the market picked different winners (${fmt(S.disagree.games)} games), our pick won ${fmt(S.disagree.model_right)} times, ${pct(S.disagree.model_right / S.disagree.games)}.</p></div></div>
 <h2>Season win totals</h2>
-<p>Halfway through a season (Week ${B.week}), playing out the remaining schedule with our ratings misses each team's final win total by ${B.model_miss} wins on average, ${B.from} to ${B.to}. Just assuming a team keeps its current pace misses by ${B.pace_miss}.</p>
+<p>Halfway through a season (Week ${B.week}), playing out the remaining schedule with the Elo ratings as they stand misses each team's final win total by ${B.model_miss} wins on average, ${B.from} to ${B.to}. Just assuming a team keeps its current pace misses by ${B.pace_miss}.</p>
 ${S.this_season ? `<h2>This season so far</h2><p>${m.season}: our model ${S.this_season.model.right} of ${S.this_season.model.games} (${pct(S.this_season.model.accuracy, 1)}), the market ${S.this_season.market.right} of ${S.this_season.market.games} (${pct(S.this_season.market.accuracy, 1)}).</p>` : ''}
 <p class="src">Odds lines come from the nflverse schedule file. We never show a line for an upcoming game. Nothing here is betting advice.</p>`;
   return { path: '/scorecard/', title: 'Our model vs the betting market', body,
@@ -143,7 +149,7 @@ export function lucky(d) {
 <div class="kicker">Lucky or good?</div>
 <h1>What carries over, and what is a coin flip</h1>
 <p class="lede">We split every team's season in half and asked which numbers from the first half show up again in the second. Efficiency carries over. Close-game records, fumble recoveries and turnover margin mostly don't.</p>
-<p class="how">How to read it: 1 would mean the first half perfectly predicts the second; 0 means no connection at all. ${fmt(L.halves.team_seasons)} team-seasons, ${L.halves.from} to ${L.halves.to}. Blue bars carry over, orange ones barely do.</p>
+<p class="how">How to read it: 1 would mean the first half perfectly predicts the second; 0 means no connection at all. ${fmt(L.halves.team_seasons)} team-seasons, ${L.halves.from} to ${L.halves.to}. Blue bars carry over, grey ones a little, orange ones barely or not at all.</p>
 ${bars(rowsAll, { xLabel: 'How much the first half of a season predicts the second (correlation)', fmt: v => v.toFixed(2), min: -0.1, max: 0.7, left: 330 })}
 ${viewData(['Stat', ...era.map(e => `Carry-over, ${e}`), 'All seasons'], L.stats.map(s => [s.label, ...era.map(e => s.repeat[e].toFixed(2)), s.repeat.all.toFixed(2)]))}
 <p>The pattern is the same in every era we checked: ${era.join(', ')}.</p>
@@ -151,6 +157,7 @@ ${viewData(['Stat', ...era.map(e => `Carry-over, ${e}`), 'All seasons'], L.stats
 <div class="grid2">
 <div class="card"><div class="stat pos">${pct(c.lucky.close_pct)} → ${pct(c.lucky.close_pct_next)}</div><p>${c.lucky.team_seasons} teams that ${esc(c.lucky.group)}: their close-game win rate the next season. Overall win rate went from ${pct(c.lucky.win)} to ${pct(c.lucky.win_next)}.</p></div>
 <div class="card"><div class="stat neg">${pct(c.unlucky.close_pct)} → ${pct(c.unlucky.close_pct_next)}</div><p>${c.unlucky.team_seasons} teams that ${esc(c.unlucky.group)}: next season. Overall win rate went from ${pct(c.unlucky.win)} to ${pct(c.unlucky.win_next)}.</p></div></div>
+<p class="dim sm">2020 is left out of the era table: too few teams fit either group that season.</p>
 ${viewData(['Group', 'Era', 'Teams', 'Close-game win rate next season', 'Change in overall win rate'], [c.lucky, c.unlucky].flatMap(g => g.by_era.map(e => [g.group, e.era, e.n, pct(e.close_pct_next), signed(e.win_change * 100, 0) + ' points'])))}
 <p>Part of that drop is ordinary: good seasons tend to be followed by more ordinary ones. But the close-game record itself snaps back to about half, which is what a coin flip would do.</p>
 <h2>"Fourth-quarter teams" and slow starters</h2>
@@ -165,7 +172,7 @@ ${viewData(['Era', 'Team-seasons', '"Closer" carry-over', '"Slow start" carry-ov
 // -------------------------------------------------------------- players
 
 export function players(d) {
-  const P = d.players, m = d.meta, C = d.combine;
+  const P = d.players, m = d.meta
   const v = P.qb_value.find(x => x.season === m.last_full_season) || P.qb_value[0];
   const named = new Set([...v.qbs.slice(0, 3), ...v.qbs.slice(-2)].map(q => q.name));
   const cheapGood = v.qbs.filter(q => q.cap_pct < 6).sort((a, b) => b.epa - a.epa)[0];
@@ -173,31 +180,29 @@ export function players(d) {
   for (const q of [cheapGood, pricey[0]]) if (q) named.add(q.name);
   const lead = (key, n = 12) => (P.leaders[key] || []).slice(0, n);
   const ld = (key, unit) => table(['#', 'Player', 'Team', unit, 'Points added', 'Per play'], lead(key).map((r, i) => [i + 1, esc(r.name), r.team, fmt(r.plays), signed(r.epa, 1), signed(r.per_play, 2)]));
-  const wr = C.WR;
-  const body = `
+    const body = `
 <div class="kicker">Players</div>
 <h1>Who adds the most points, and who's worth the money</h1>
-<p class="lede">Every play changes a team's expected points. Add those changes up by player and you get how much each quarterback, runner and receiver added. It's the clearest public measure of player value, with one big gap: linemen and most defenders get no credit, so we don't rank them.</p>
+<p class="lede">Every play changes a team's expected points. Add those changes up by player and you get how much each quarterback, runner and receiver added. It's the most widely used public measure of player value, with big gaps: it doesn't adjust for the supporting cast, and linemen and most defenders get no credit, so we don't rank them.</p>
 <h2>Quarterbacks: points added vs salary, ${v.season}</h2>
 ${scatter(v.qbs.map(q => ({ x: q.cap_pct, y: q.epa, label: q.name, show: named.has(q.name), cls: q.cap_pct < 6 ? 'b' : '',
     tip: `${q.name} (${q.team}): ${signed(q.epa)} points on ${q.dropbacks} dropbacks; paid ${q.cap_pct}% of the cap ($${q.apy_m}M a year)` })),
-    { xLabel: "Average salary as a share of the team's salary cap (%)", yLabel: 'Points added on dropbacks', fmtX: v => `${v}%`, xMin: 0 })}
-<p class="how">Orange dots are quarterbacks paid under 6% of the cap, mostly players still on rookie contracts. ${v.qbs.length} quarterbacks with 250+ dropbacks.${cheapGood && pricey[0] ? ` ${esc(cheapGood.name)} added ${signed(cheapGood.epa, 0)} points at ${cheapGood.cap_pct}% of the cap; ${esc(pricey[0].name)}, the top performer paid 18% or more, added ${signed(pricey[0].epa, 0)} at ${pricey[0].cap_pct}%.` : ''}</p>
+    { xLabel: "Average yearly salary when the contract was signed, as a share of that year's cap (%)", yLabel: 'Points added on dropbacks', fmtX: v => `${v}%`, xMin: 0 })}
+<p class="how">Orange dots are quarterbacks paid under 6% of the cap, many of them on rookie contracts. Points are totals, so quarterbacks who played more can add (or lose) more. ${v.qbs.length} quarterbacks with 250+ dropbacks.${cheapGood && pricey[0] ? ` ${esc(cheapGood.name)} added ${signed(cheapGood.epa, 0)} points at ${cheapGood.cap_pct}% of the cap; ${esc(pricey[0].name)}, the top performer paid 18% or more, added ${signed(pricey[0].epa, 0)} at ${pricey[0].cap_pct}%.` : ''}</p>
 ${viewData(['Quarterback', 'Team', 'Dropbacks', 'Points added', 'Cap share', 'Average salary'], v.qbs.map(q => [q.name, q.team, q.dropbacks, signed(q.epa), `${q.cap_pct}%`, `$${q.apy_m}M`]))}
 <h2>What carries over from one season to the next</h2>
-${bars(P.repeat.map(r => ({ label: r.label, value: r.r, cls: r.r >= 0.35 ? 'neg' : 'pos', tip: `${r.label}: ${r.r.toFixed(2)} across ${fmt(r.pairs)} player-season pairs` })), { xLabel: "How much a player's efficiency one season predicts the next (correlation)", fmt: v => v.toFixed(2), min: 0, max: 0.7, left: 280 })}
-<p>Quarterbacks and pass catchers who are efficient one year tend to be efficient the next. Running backs' efficiency per carry carries over much less: it depends more on the blockers, the play call and chance.</p>
+${bars(P.repeat.map(r => ({ label: r.label, value: r.r, cls: r.r >= 0.35 ? 'neg' : r.r >= 0.25 ? 'mute' : 'pos', tip: `${r.label}: ${r.r.toFixed(2)} across ${fmt(r.pairs)} player-season pairs` })), { xLabel: "How much a player's efficiency one season predicts the next (correlation)", fmt: v => v.toFixed(2), min: 0, max: 0.7, left: 280 })}
+<p>Quarterbacks' efficiency carries over the most and running backs' the least, in every era. A big share of it is the player and his team together: for players who changed teams, it carries over at ${P.repeat.map(r => `${r.r_new_team.toFixed(2)} (${r.role === 'QB' ? 'quarterbacks' : r.role === 'RB' ? 'running backs' : 'pass catchers'})`).join(', ')}.</p>
+${viewData(['Position', ...d.meta.eras.map(e => e.name).filter(n => P.repeat.some(r => r.by_era.some(b => b.era === n))).map(n => eraFrom(d, n, P.repeat[0].first_season)), 'All', 'Stayed on team', 'Changed teams'],
+    P.repeat.map(r => [r.label, ...d.meta.eras.map(e => e.name).filter(n => P.repeat.some(x => x.by_era.some(b => b.era === n))).map(n => { const b = r.by_era.find(x => x.era === n); return b ? b.r.toFixed(2) : ''; }), r.r.toFixed(2), r.r_same_team.toFixed(2), r.r_new_team.toFixed(2)]))}
+<p class="dim sm">Efficiency is measured against each season's league average, so league-wide changes don't count. Seasons ${P.repeat[0].first_season} on.</p>
 <h3>Running backs and age</h3>
 ${table(['Age', 'Players', 'Change in carries next season', 'Change in points added per carry'], P.rb_age.map(a => [a.age, a.players, signed(a.carries_change, 0), signed(a.per_carry_change, 3)]))}
 <p class="dim">Running backs with 50+ carries. From about 26, workload falls each year. Efficiency per carry changes much less, partly because only the better older backs keep playing.</p>
-<h2>Does a fast 40-yard dash matter?</h2>
-<p>Speed gets receivers drafted: ${pct(wr.buckets[0].drafted)} of wide receivers who ran ${wr.buckets[0].to} or faster at the Combine were drafted, against ${pct(wr.buckets[wr.buckets.length - 1].drafted)} of those slower than ${wr.buckets[wr.buckets.length - 1].from}. But among receivers who went on to get ${wr.threshold}+ targets in their first four seasons, 40 time has almost no link to how much they added per target (${wr.corr_forty_efficiency.toFixed(2)}).</p>
-${table(['Position', '40-yard time', 'Players', 'Drafted', 'Got a real role'], ['WR', 'TE', 'RB'].flatMap(p => C[p].buckets.map(b => [p, `${b.from.toFixed(2)} to ${b.to.toFixed(2)} s`, b.players, pct(b.drafted), pct(b.reached)])))}
-<p class="dim">"Got a real role" = ${C.WR.threshold}+ targets (WR), ${C.TE.threshold}+ targets (TE) or ${C.RB.threshold}+ carries (RB) in the first four seasons. Combine classes ${wr.classes[0]} to ${wr.classes[1]}.</p>
 <h2>${m.season} leaders so far</h2>
 <div class="grid2"><div><h3>Quarterbacks</h3>${ld(`${m.season}_QB`, 'Dropbacks')}</div><div><h3>Pass catchers</h3>${ld(`${m.season}_REC`, 'Targets')}</div></div>
 <h3>Running backs</h3>${ld(`${m.season}_RB`, 'Carries')}
-<p class="src">Points added = expected points added (EPA) from the nflverse model. Quarterbacks include sacks and scrambles. Contracts: OverTheCap via nflverse. Combine results: nflverse.</p>`;
+<p class="src">Points added = expected points added (EPA) from the nflverse model. Quarterbacks include sacks and scrambles. Contracts: OverTheCap via nflverse.</p>`;
   return { path: '/players/', title: 'NFL player value: points added and salary', body,
     description: `Which NFL quarterbacks, receivers and running backs add the most points, and what teams pay for them. ${m.season} leaders updated weekly.` };
 }
@@ -217,12 +222,12 @@ export function tendencies(d) {
 <p class="lede">How each offense likes to play and how each defense likes to rush, from FTN's hand-charted data for every play. ${esc(teamName(T, pa[0].team))} use play action the most (${pct(pa[0].play_action)} of dropbacks); ${esc(teamName(T, bl[0].team))} blitz the most (${pct(bl[0].blitz)} of opponents' dropbacks).</p>
 <h2>Play action</h2>
 ${bars(pa.map(r => ({ label: teamName(T, r.team), value: r.play_action * 100, cls: 'neg', tip: `${teamName(T, r.team)}: play action on ${pct(r.play_action, 1)} of dropbacks; ${signed(r.pa_epa, 2)} points per play with it, ${signed(r.other_epa, 2)} without` })), { xLabel: 'Share of dropbacks with a play fake (%)', fmt: v => `${v.toFixed(0)}%`, rowH: 20, left: 200 })}
-<p>Across the league in ${lg.season}, a dropback with play action gained ${signed(lg.pa_epa, 2)} expected points per play, one without ${signed(lg.other_epa, 2)}.</p>
+<p>Across the league in ${lg.season}, a dropback with play action gained ${signed(lg.pa_epa, 2)} expected points per play, one without ${signed(lg.other_epa, 2)}. Teams pick when to fake, often in friendlier situations, so not all of that gap is the fake itself.</p>
 <h2>Everything, every team</h2>
 ${table(['Team', 'Play action', 'Screens', 'RPOs', 'Pre-snap motion', 'Defense: blitz rate'], X.teams.map(r => [`<a href="${hrefTeam(r.team)}">${esc(teamName(T, r.team))}</a>`, r.play_action != null ? pct(r.play_action) : '', r.screen != null ? pct(r.screen) : '', r.rpo != null ? pct(r.rpo, 1) : '', r.motion != null ? pct(r.motion) : '', r.blitz != null ? pct(r.blitz) : '']), { cls: 'sortable' })}
 <h2>League trend</h2>
 ${table(['Season', 'Play action share', 'With play action', 'Without', 'Blitz rate'], X.league.map(r => [r.season, pct(r.play_action, 1), signed(r.pa_epa, 3), signed(r.other_epa, 3), pct(r.blitz, 1)]))}
-<p class="dim">Points columns are expected points added per dropback. Play action, screens and RPOs are shares of dropbacks, motion is a share of all plays, blitz rate is the share of dropbacks with at least one extra rusher.</p>
+<p class="dim">Points columns are expected points added per dropback. Play action, screens and RPOs are shares of dropbacks, motion is a share of all plays, blitz rate is the share of opponents' dropbacks where FTN charted at least one blitzer (a defender who isn't a usual rusher; some of these plays still rush only four).</p>
 <p class="src">Charting: FTN Data via nflverse, CC BY-SA 4.0 (these tables are shared under the same license). Route types are not in any open dataset, so we don't show them.</p>`;
   return { path: '/tendencies/', title: 'NFL team tendencies: play action, screens, RPOs, blitzes', body,
     description: `Which NFL teams run the most play action, screens and RPOs, and which defenses blitz the most, ${X.season}.` };
@@ -242,12 +247,12 @@ export function myths(d) {
   const c = M.cold, th = M.thursday, rs = M.rest;
   const body = `
 <div class="kicker">Myths, tested</div>
-<h1>Football myths, tested against every play since ${m.first_season}</h1>
+<h1>Football myths, tested era by era</h1>
 <p class="lede">Things every fan has heard, checked against the data, era by era.</p>
 <div class="toc"><a href="#fourth">Going for it on fourth down</a> · <a href="#clutch">Clutch teams</a> · <a href="#home">Home field</a> · <a href="#cold">Dome teams in the cold</a> · <a href="#thursday">Thursday games</a> · <a href="#rest">Rest</a> · <a href="#changed">How the game changed</a></div>
 
 <h2 id="fourth">"Going for it on fourth down is reckless"</h2>
-<p class="verdict">Not on fourth and short near midfield: going for it has beaten kicking in every era.</p>
+<p class="verdict">Not on fourth and short near midfield: going for it has gained more expected points than kicking in every era.</p>
 ${bars(fd.flatMap(e => [{ label: `${e.era}: went for it`, value: e.go_epa, cls: 'pos', tip: `${e.era}: went for it ${e.go_n} times, converted ${pct(e.conv)}, ${signed(e.go_epa, 2)} expected points per decision` },
     { label: `${e.era}: punted or kicked`, value: e.kick_epa, cls: 'neg', tip: `${e.era}: kicked ${e.kick_n} times, ${signed(e.kick_epa, 2)} expected points per decision` }]),
     { xLabel: 'Expected points gained per decision', fmt: v => signed(v, 2), left: 250, min: -0.6, max: 0.8 })}
@@ -259,19 +264,25 @@ ${bars(fd.flatMap(e => [{ label: `${e.era}: went for it`, value: e.go_epa, cls: 
 <h2 id="home">"Home field is worth three points"</h2>
 <p class="verdict">It's smaller than it used to be.</p>
 ${lines([{ name: 'Home team win rate', cls: 'a', points: hw.filter(r => r.season <= m.last_full_season).map(r => [r.season, +(r.home_win * 100).toFixed(1)]) }], { yLabel: 'Home teams won (%)', eras, fmt: v => `${v}%`, yMin: 45, yMax: 65, ref: 50 })}
-<p>From ${pre[0].season} to 2018, home teams won ${pct(avgOf(pre, 'home_win'), 1)} of games, by ${fmt(avgOf(pre, 'home_margin'), 1)} points on average. From 2019 to ${m.last_full_season}, leaving out 2020, they won ${pct(avgOf(post, 'home_win'), 1)}, by ${fmt(avgOf(post, 'home_margin'), 1)} points. The drop showed up in 2019 (${pct(t19.home_win, 1)}), before fans left, so empty stadiums in 2020 (${pct(t20.home_win, 1)}) can't be the whole story.</p>
+<p>From ${pre[0].season} to 2018, home teams won ${pct(avgOf(pre, 'home_win'), 1)} of games, by ${fmt(avgOf(pre, 'home_margin'), 1)} points on average. From 2019 to ${m.last_full_season}, leaving out 2020, they won ${pct(avgOf(post, 'home_win'), 1)}, by ${fmt(avgOf(post, 'home_margin'), 1)} points. The drop showed up in 2019 (${pct(t19.home_win, 1)}), a season before fans left, so empty stadiums in 2020 (${pct(t20.home_win, 1)}) don't look like the whole story, though one season is a small sample.</p>
 
 <h2 id="cold">"Dome teams can't win in the cold"</h2>
-<p class="verdict">The data doesn't support it.</p>
-<p>In outdoor games at 35°F or colder (${c.from} to ${c.to}), home teams beat dome-team visitors by ${fmt(c.dome_visitors.home_margin, 1)} points on average (${c.dome_visitors.games} games) and other visitors by ${fmt(c.other_visitors.home_margin, 1)} (${c.other_visitors.games} games). Against the point spread, dome visitors did ${c.dome_visitors.home_vs_spread < c.other_visitors.home_vs_spread ? 'better' : 'worse'} than other visitors (${signed(c.dome_visitors.home_vs_spread)} vs ${signed(c.other_visitors.home_vs_spread)} points of home margin beyond the line).</p>
+<p class="verdict">Not anymore. It showed up in ${c.by_era[0].era}, then flipped.</p>
+<p>Outdoor games at 35°F or colder, ${c.from} to ${c.to}. A visitor counts as a dome team if most of its home games that season were under a roof. We compare how much the home team won by, beyond the point spread, against dome visitors and against everyone else.</p>
+${table(['Era', 'Games vs dome visitors', 'Home team beat the spread by (dome visitors)', '(other visitors)', 'Difference'], [...c.by_era.map(e => [esc(e.era), e.dome_visitors.games, signed(e.dome_visitors.home_vs_spread), signed(e.other_visitors.home_vs_spread), signed(e.gap_vs_spread)]), ['All', c.dome_visitors.games, signed(c.dome_visitors.home_vs_spread), signed(c.other_visitors.home_vs_spread), signed(c.gap_vs_spread)]])}
+<p>Across all seasons the difference is ${signed(c.gap_vs_spread)} points, give or take about ${fmt(2 * c.gap_se, 1)}: nothing. With only a few dozen games per era, none of these is precise.</p>
 
-<h2 id="thursday">"Thursday games are sloppy, and the home team wins"</h2>
-<p>Home teams on Thursday won ${pct(th.thursday.home_win, 1)} of ${th.thursday.games} games since ${th.from}, against ${pct(th.other.home_win, 1)} on other days. About the same.</p>
+<h2 id="thursday">"The home team wins on Thursday"</h2>
+<p class="verdict">A bit more often, but not clearly more than chance.</p>
+<p>Leaving out the season opener and Thanksgiving, home teams won ${pct(th.thursday.home_win, 1)} of ${th.thursday.games} Thursday games since ${th.from}, against ${pct(th.other.home_win, 1)} on other days. ${th.by_era.map(e => `${esc(eraFrom(d, e.era, th.from))}: ${pct(e.thursday.home_win, 1)} vs ${pct(e.other.home_win, 1)}`).join('; ')}. A gap that size on about 200 games could easily be chance.</p>
 
 <h2 id="rest">"Extra rest helps"</h2>
-<p>A little. Home teams with 4+ more days of rest than their opponent won by ${fmt(rs.home_4plus_more.home_margin, 1)} points on average (${rs.home_4plus_more.games} games), against ${fmt(rs.equal.home_margin, 1)} with equal rest and ${fmt(rs.home_4plus_less.home_margin, 1)} with 4+ fewer days (since ${rs.from}).</p>
+<p class="verdict">Usually, but not in every era.</p>
+${table(['Era', 'Home team had 4+ more days', 'Equal rest', 'Home team had 4+ fewer days'], [...rs.by_era.map(e => [esc(eraFrom(d, e.era, rs.from)), `${signed(e.home_4plus_more.home_margin)} (${e.home_4plus_more.games})`, `${signed(e.equal.home_margin)} (${e.equal.games})`, `${signed(e.home_4plus_less.home_margin)} (${e.home_4plus_less.games})`]),
+  ['All', `${signed(rs.home_4plus_more.home_margin)} (${rs.home_4plus_more.games})`, `${signed(rs.equal.home_margin)} (${rs.equal.games})`, `${signed(rs.home_4plus_less.home_margin)} (${rs.home_4plus_less.games})`]])}
+<p class="dim sm">Average home margin in points, games in brackets. The extra-rest edge shows in ${rs.by_era.filter(e => e.home_4plus_more.home_margin > e.equal.home_margin + 1).length} of ${rs.by_era.length} eras. Raw margins: rested teams aren't adjusted for how good they are.</p>
 
-<h2 id="changed">How the game changed</h2>
+How the game changed</h2>
 <div class="grid2">
 <div><h3>Long field goals</h3>${lines([{ name: 'Made, 50+ yards', cls: 'b', points: seasons.filter(r => r.season <= m.last_full_season).map(r => [r.season, +(r.fg50_make * 100).toFixed(1)]) }], { yLabel: 'Make rate on 50+ yard tries (%)', eras, fmt: v => `${v}%`, width: 520, height: 260 })}
 <p class="dim">${seasons[0].fg50_att} tries from 50+ in ${seasons[0].season}; ${tr.find(r => r.season === m.last_full_season).fg50_att} in ${m.last_full_season}.</p></div>
@@ -295,9 +306,10 @@ export function market(d) {
 <div class="kicker">Betting lines</div>
 <h1>What the betting lines get right</h1>
 <p class="lede">Closing point spreads and over/under totals for ${fmt(K.games)} regular-season games, ${K.from} to ${K.to}. A line is "right" on average when each side wins about half the time. This is a scorecard of the lines, not advice: we don't make picks.</p>
-${bars(rows.map(r => ({ label: r.situation, value: r.share * 100, cls: r.lo > 0.5 || r.hi < 0.5 ? 'pos' : 'neg', tip: `${r.situation}: ${pct(r.share, 1)} of ${fmt(r.games)} games (likely range ${pct(r.lo, 1)} to ${pct(r.hi, 1)})` })),
+${bars(rows.map(r => ({ label: r.situation, value: r.share * 100, cls: 'neg', tip: `${r.situation}: ${pct(r.share, 1)} of ${fmt(r.games)} games (likely range ${pct(r.lo, 1)} to ${pct(r.hi, 1)})` })),
     { xLabel: 'Share of games (%). 50% means the line was even', fmt: v => `${v.toFixed(1)}%`, min: 40, max: 60, left: 300 })}
-<p class="how">How to read it: blue bars sit inside the range a coin flip would produce. Orange bars are further from 50% than chance alone would usually allow, across all seasons. Pushes (exactly on the line) are left out.</p>
+<p class="how">How to read it: 50% means the line split the outcomes evenly. Hover for the range chance alone could produce, widened because we test eight situations at once. ${K.situations.filter(r => r.lo > 0.5 || r.hi < 0.5).length ? `Only ${K.situations.filter(r => r.lo > 0.5 || r.hi < 0.5).map(r => esc(r.situation.toLowerCase())).join(' and ')} landed outside that range, across all seasons.` : 'None landed outside that range.'} A bettor needs to win about 52.4% at standard prices just to break even, before any of that. Pushes (exactly on the line) are left out.</p>
+<p class="dim sm">Weather: wind and temperature are missing for ${pct(K.weather_missing_since_2020)} of outdoor games since 2020, so the weather rows lean on older seasons. Eras with fewer than 30 games are left out of the table.</p>
 ${viewData(['Situation', 'Era', 'Games', 'Share', 'Likely range'], rows.flatMap(r => [[r.situation, 'All', r.games, pct(r.share, 1), `${pct(r.lo, 1)} to ${pct(r.hi, 1)}`], ...r.by_era.map(e => [r.situation, e.era, e.games, pct(e.share, 1), `${pct(e.lo, 1)} to ${pct(e.hi, 1)}`])]))}
 <h2>Right on average, off in any one game</h2>
 <p>The closing spread misses the final margin by ${fmt(K.spread_miss, 1)} points on average, and the total misses the combined score by ${fmt(K.total_miss, 1)}. ${pct(K.margin_3)} of games end with a 3-point margin and ${pct(K.margin_7)} with 7, which is why those numbers matter so much in spreads.</p>
@@ -307,6 +319,8 @@ ${viewData(['Situation', 'Era', 'Games', 'Share', 'Likely range'], rows.flatMap(
 }
 
 // ------------------------------------------------------------------ refs
+
+const pval = v => (v < 0.001 ? 'under 0.1%' : pct(v, 1));
 
 export function refs(d) {
   const R = d.refs, T = teamIndex(d), m = d.meta, t = R.tests;
@@ -321,20 +335,20 @@ ${bars(crews.map(c => ({ label: `Crew ${c.crew}`, value: c.flags, cls: 'neg', ti
 <h2>What's real and what's noise</h2>
 <p class="how">We shuffled the crew names across games ${fmt(1000)} times and checked how often chance alone spreads crews out as much as the real ones (${R.window[0]} to ${R.window[1]}). A small share means the differences are real.</p>
 ${table(['What we checked', 'Real spread between crews', 'Spread by chance', 'Chance alone gets there'], [
-    ['Holding flags per game', t.hold.spread.toFixed(2), t.hold.chance_spread.toFixed(2), pct(t.hold.p, 1)],
-    ['Roughing the passer per game', t.rtp.spread.toFixed(2), t.rtp.chance_spread.toFixed(2), pct(t.rtp.p, 1)],
-    ['All flags per game', t.flags.spread.toFixed(2), t.flags.chance_spread.toFixed(2), pct(t.flags.p, 1)],
-    ['Pass interference per game', t.dpi.spread.toFixed(2), t.dpi.chance_spread.toFixed(2), pct(t.dpi.p, 1)],
-    ['Home minus away flags', t.hdiff.spread.toFixed(2), t.hdiff.chance_spread.toFixed(2), pct(t.hdiff.p, 1)],
-    ['Home team win rate', t.homewin.spread.toFixed(3), t.homewin.chance_spread.toFixed(3), pct(t.homewin.p, 1)]])}
+    ['Holding flags per game', t.hold.spread.toFixed(2), t.hold.chance_spread.toFixed(2), pval(t.hold.p)],
+    ['Roughing the passer per game', t.rtp.spread.toFixed(2), t.rtp.chance_spread.toFixed(2), pval(t.rtp.p)],
+    ['All flags per game', t.flags.spread.toFixed(2), t.flags.chance_spread.toFixed(2), pval(t.flags.p)],
+    ['Pass interference per game', t.dpi.spread.toFixed(2), t.dpi.chance_spread.toFixed(2), pval(t.dpi.p)],
+    ['Home minus away flags', t.hdiff.spread.toFixed(2), t.hdiff.chance_spread.toFixed(2), pval(t.hdiff.p)],
+    ['Home team win rate', t.homewin.spread.toFixed(3), t.homewin.chance_spread.toFixed(3), pval(t.homewin.p)]])}
 <p>Crews really differ on holding and roughing the passer, and a crew's flag rate one season predicts the next (${R.persist.flags.toFixed(2)}). But the gap between home and away flags is no bigger than chance, and a crew's home lean in flags one season predicts nothing the next (${R.persist.home_lean.toFixed(2)}). Home teams' win rate does vary by crew a bit more than chance in these four seasons, but it doesn't hold up: a crew's home win rate one season barely predicts the next (${R.persist.home_win.toFixed(2)}), so we don't read it as a lean. Home teams drew ${pct(R.home_flag_share[seasonKey], 1)} of flags in ${seasonKey}.</p>
-<h2>Flags that swung games</h2>
-<p>Counting only plays wiped out by an accepted penalty, so the change comes from the flag alone: since ${S.from}, ${S.games_20} of ${fmt(S.games)} regular-season games (about 1 in ${Math.round(S.games / S.games_20)}) had a single flag move a team's chance of winning by 20 points or more. Of the ${S.flags_10} flags that moved it by 10+, ${S.flags_10_pi} were defensive pass interference.</p>
-${table(['Game', 'When', 'Flag on', 'Penalty', 'Change in home team\'s chance'], S.top.map(f => [`${f.season} Week ${f.week}: ${esc(nick(T, f.away))} at ${esc(nick(T, f.home))}`, `Q${f.qtr > 4 ? 'OT' : f.qtr} ${f.time}`, esc(nick(T, f.team)), esc(f.penalty), signed(f.swing * 100, 0) + ' pts']))}
+<h2>Flags with the biggest win-chance swings</h2>
+<p>Counting accepted flags that wiped out the play or came before the snap, so nothing else happened on the play: since ${S.from}, ${S.games_20} of ${fmt(S.games)} regular-season games (about 1 in ${Math.round(S.games / S.games_20)}) had a single flag move a team's chance of winning by 20 percentage points or more. Of the ${S.flags_10} flags that moved it by 10 or more, ${S.flags_10_pi} were defensive pass interference.</p>
+${table(['Game', 'When', 'Flag on', 'Penalty', 'Change in home team\'s chance to win (percentage points)'], S.top.map(f => [`${f.season} Week ${f.week}: ${esc(nick(T, f.away))} at ${esc(nick(T, f.home))}`, `${f.qtr > 4 ? 'OT' : `Q${f.qtr}`} ${f.time}`, esc(nick(T, f.team)), esc(f.penalty), signed(f.swing * 100, 0) + ' points']))}
 <p class="dim">The data shows calls that were made, not missed calls, and it can't say whether a call was right. A big swing means a costly flag, not a wrong one.</p>
 <p class="src">Referee assignments and penalties: nflverse schedules and play-by-play. Win probability: the nflverse model.</p>`;
-  return { path: '/refs/', title: 'NFL referee crews and flags that swung games', body,
-    description: 'How NFL referee crews differ in flags called, whether any lean toward home teams, and the single flags that swung games since 2015.' };
+  return { path: '/refs/', title: 'NFL referee crews and the flags with the biggest swings', body,
+    description: 'How NFL referee crews differ in flags called, whether any lean toward home teams, and the single flags with the biggest win-chance swings since 2015.' };
 }
 
 // ------------------------------------------------------------------ team
@@ -365,7 +379,7 @@ ${s ? `<p class="lede">${rec(s)}. Their points (${s.pf} scored, ${s.pa} allowed)
 ${sim ? `<div class="card"><div class="stat">${sim.playoffs > 0.995 ? '>99%' : sim.playoffs < 0.005 ? '<1%' : prob(sim.playoffs)}</div><p>Chance to make the playoffs. Projected ${fmt(sim.mean_wins, 1)} wins. <a href="/odds/">All playoff odds →</a></p></div>` : ''}
 </div>
 ${nextG ? `<p>Next: ${nextG.home === code ? 'vs' : 'at'} ${esc(teamName(T, nextG.home === code ? nextG.away : nextG.home))}, ${esc(shortDate(nextG.day))}. Our model gives the ${esc(t.nickname)} ${prob(nextG.home === code ? nextG.p_home : 1 - nextG.p_home)}.</p>` : ''}
-${s ? `<p>Turnover margin ${s.to_margin > 0 ? '+' : ''}${s.to_margin}${s.fum_rec != null ? `; they have recovered ${pct(s.fum_rec)} of all fumbles in their games` : ''}. Those two numbers <a href="/lucky/">barely carry over</a> from week to week.</p>` : ''}
+${s ? `<p>Turnover margin ${s.to_margin > 0 ? '+' : ''}${s.to_margin}${s.fum_rec != null ? `; they have recovered ${pct(s.fum_rec)} of all fumbles in their games` : ''}. Those two numbers <a href="/lucky/">barely carry over</a> from one half of a season to the next.</p>` : ''}
 <h2>Games</h2>
 ${table(['Week', 'Opponent', 'Result', 'Pre-game chance', ''], rows)}
 <div id="wp" class="card wpbox" hidden data-team="${code}"></div>
@@ -382,10 +396,10 @@ export function about(d) {
 <h1>How this site works</h1>
 <p class="lede">${SITE.name} checks football's favorite stories against the data: which records are real, which stats repeat, who adds the most value, and how good a simple model can be. It runs by itself: a few times a day in season it downloads the latest data, recomputes everything, checks it, and only then publishes.</p>
 <h2>Data</h2>
-<p>Play-by-play for every regular-season and playoff game since ${m.first_season}, schedules, scores, referee assignments, closing betting lines, NFL Combine results and player IDs come from <a href="https://github.com/nflverse/nflverse-data">nflverse</a> (CC BY 4.0). Play-type charting (play action, screens, RPOs, motion, blitzes) is from FTN Data via nflverse (CC BY-SA 4.0). Contracts are from OverTheCap via nflverse. Expected points (EPA) and in-game win probability are the nflverse models. We are not affiliated with the NFL or any team, and we don't use logos.</p>
+<p>Play-by-play for every regular-season and playoff game since ${m.first_season}, schedules, scores, referee assignments, closing betting lines and player IDs come from <a href="https://github.com/nflverse/nflverse-data">nflverse</a> (CC BY 4.0). Play-type charting (play action, screens, RPOs, motion, blitzes) is from FTN Data via nflverse (CC BY-SA 4.0); the tendency numbers we publish from it are shared under the same license. Contracts are from OverTheCap via nflverse. Expected points (EPA) and in-game win probability are the nflverse models. We are not affiliated with the NFL or any team, and we don't use logos.</p>
 <h2>Eras</h2>
 <p>Every test on this site is checked era by era, because rules and the game changed:</p>
-${table(['Era', 'Seasons', 'What changed'], m.eras.map(e => [esc(e.name), `${e.from} to ${Math.min(e.to, m.season)}`, esc(e.note)]))}
+${table(['Era', 'Seasons', 'What changed'], m.eras.map(e => [esc(e.name), (e.from === Math.min(e.to, m.season) ? `${e.from}` : `${e.from} to ${Math.min(e.to, m.season)}`), esc(e.note)]))}
 <h2>The model</h2>
 <p>An Elo rating (each game moves both teams' ratings by how much the result surprised it, more for bigger wins; a third of the way back to average each off-season) blended with each team's recent expected points added per play, offense minus defense, plus a small adjustment for rest. The blend is refit every season using only earlier seasons. It is graded in public on <a href="/scorecard/">our record</a>, next to the betting market, which does better.</p>
 <h2>Checks before anything publishes</h2>

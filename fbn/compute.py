@@ -35,7 +35,7 @@ def build() -> dict:
     d, mdl = M.blend(g, tge)
     tg = A.team_games(con, g)
     ps = A.player_seasons(con)
-    roster, contracts, cmb = load.small("players"), load.small("contracts"), load.small("combine")
+    roster, contracts = load.small("players"), load.small("contracts")
 
     upcoming = d[(d.season == season) & d.result.isna()].sort_values(["week", "gameday", "gametime"])
     next_week = int(upcoming.week.min()) if len(upcoming) else None
@@ -62,8 +62,7 @@ def build() -> dict:
         "quarters": A.quarters(con, E, last_full),
         "trends": A.trends(con, g),
         "myths": A.myths(con, g, E),
-        "players": A.players(ps, roster, contracts, season, last_full),
-        "combine": A.combine(ps, roster, cmb, season),
+        "players": A.players(ps, roster, contracts, season, last_full, E),
         "refs": A.refs(con, g, season, last_full),
         "tendencies": A.tendencies(con, season),
         "market": A.market(g, E),
