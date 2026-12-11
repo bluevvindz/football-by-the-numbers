@@ -1,0 +1,9 @@
+# Source registry. A source runs when enabled AND due (hours since its last success >= cadence_hours),
+# or when its raw table is missing (the private cache can expire). stale_after_hours drives the
+# freshness alert.
+
+nflverse:        # nflverse data releases, CC BY 4.0: play-by-play, schedules, combine, contracts, players
+  enabled: true
+  cadence_hours: 5           # nflverse rebuilds the current season nightly in season
+  stale_after_hours: 72
+  critical: true

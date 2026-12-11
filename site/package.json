@@ -1,0 +1,10 @@
+{
+  "name": "lucky-or-good-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "claims": "node scripts/check-claims.mjs"
+  },
+  "engines": { "node": ">=20" }
+}

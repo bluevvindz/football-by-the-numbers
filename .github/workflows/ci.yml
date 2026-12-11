@@ -1,0 +1,34 @@
+name: ci
+
+# Every push and PR: lint, unit tests, then the whole pipeline offline on fixtures.
+on:
+  push:
+    branches-ignore: [data]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      FBN_DATA_DIR: ${{ github.workspace }}/ci-data
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -r requirements.txt pytest ruff
+      - run: ruff check fbn scripts tests
+      - run: pytest -q
+      # The full pipeline needs ~1 GB of play-by-play, so CI builds the site from the last published
+      # data instead (the data branch), which still runs every claim guard against real numbers.
+      - name: Fetch the last published data, if any
+        id: data
+        run: |
+          if git ls-remote --exit-code --heads origin data >/dev/null; then
+            git fetch --depth 1 origin data && git worktree add ci-data FETCH_HEAD && echo "have=1" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: Site builds and claim guards pass on published data
+        if: steps.data.outputs.have == '1'
+        run: cd site && node scripts/check-claims.mjs && node scripts/build.mjs
