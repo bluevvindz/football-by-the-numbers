@@ -1,0 +1,10 @@
+import { writeFileSync } from 'node:fs';
+import { loadSite } from './data.mjs';
+import { allPages } from '../src/lib/pages.js';
+import { runClaims } from '../src/lib/claims.js';
+const d = loadSite(), r = runClaims(d, allPages(d));
+for (const c of r) console.log(`${c.ok ? 'ok  ' : 'FAIL'} ${c.id}${c.ok ? '' : `: ${c.why}`}`);
+const bad = r.filter(c => !c.ok).length;
+if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify(r.map(({ id, page, quote, ok, why }) => ({ id, page, quote, ok, why })), null, 1));
+console.log(`${r.length - bad}/${r.length} claims hold`);
+process.exit(bad ? 1 : 0);

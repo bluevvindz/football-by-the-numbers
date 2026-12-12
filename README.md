@@ -18,4 +18,4 @@ cd site && FBN_DATA_DIR=/tmp/fbn/data node scripts/build.mjs
 
 ## Data and licenses
 
-Play-by-play, schedules, scores, Combine results and player IDs: [nflverse](https://github.com/nflverse/nflverse-data) (CC BY 4.0). Play types: FTN Data via nflverse (CC BY-SA 4.0). Contracts: OverTheCap via nflverse (shown only as aggregates and per-player cap share). Raw tables stay in a private cache; only derived numbers are published. Code: MIT.
+Play-by-play, schedules, scores and player IDs: [nflverse](https://github.com/nflverse/nflverse-data) (CC BY 4.0). Play types: FTN Data via nflverse (CC BY-SA 4.0). Contracts: OverTheCap via nflverse (shown only as cap share at signing, no dollar amounts). Raw tables stay in a private cache; only derived numbers are published. Code: MIT.
