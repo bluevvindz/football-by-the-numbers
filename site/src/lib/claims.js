@@ -100,6 +100,7 @@ export function runClaims(d, pages) {
     const targets = c.page === '/teams/' ? pages.filter(p => p.path.startsWith('/teams/')) : pages.filter(p => p.path === c.page);
     const present = targets.length > 0 && targets.every(p => text(p).includes(c.quote));
     if (!present && !c.optional) return { ...c, ok: false, why: 'quote not found on page (reworded? update the quote here)' };
+    if (!present) return { ...c, ok: true, why: 'optional sentence not shown' };
     let ok, why;
     try { [ok, why] = c.test(d); } catch (e) { ok = false; why = `test error: ${e.message}`; }
     return { ...c, ok: Boolean(ok), why };

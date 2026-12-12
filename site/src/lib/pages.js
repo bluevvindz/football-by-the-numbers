@@ -31,10 +31,10 @@ export function home(d) {
 <h1>Which records are real?</h1>
 <p class="lede">A win-loss record mixes skill with close calls that could have gone either way. Here is every team's record against what its points scored and allowed would predict. ${over.length} team${over.length === 1 ? ' has' : 's have'} won at least 1.5 more games than that, and ${under.length} ${under.length === 1 ? 'has' : 'have'} won at least 1.5 fewer.</p>
 <p class="how">How to read it: bars to the right (orange) mean more wins than the scoring suggests, usually from winning close games. Bars to the left (blue) mean fewer. The record and close-game record (decided by 8 points or less) are next to each bar. Tap a team for its page.</p>
-${divBars(st.map(t => ({ label: `${t.team} ${rec(t)}`, value: t.over, note: `close ${t.close_w}-${t.close_l}`, team: t.team,
-    tip: `${teamName(T, t.team)}: ${rec(t)}. Points ${t.pf}-${t.pa} predict about ${fmt(t.expected_wins, 1)} wins. One-score games ${t.close_w}-${t.close_l}.` })),
+${divBars(st.map(t => ({ label: `${t.team} ${rec(t)}`, value: t.over, note: `close ${t.close_w}-${t.close_l}${t.close_t ? `-${t.close_t}` : ''}`, team: t.team,
+    tip: `${teamName(T, t.team)}: ${rec(t)}. Points ${t.pf}-${t.pa} predict about ${fmt(t.expected_wins, 1)} wins. One-score games ${t.close_w}-${t.close_l}${t.close_t ? `-${t.close_t}` : ''}.` })),
     { xLabel: 'Wins above or below what points scored and allowed predict', posLabel: 'More wins than scoring suggests', negLabel: 'Fewer', href: r => hrefTeam(r.team), rowH: 24 })}
-${viewData(['Team', 'Record', 'Points for', 'Points against', 'Expected wins', 'Difference', 'One-score games'], st.map(t => [teamName(T, t.team), rec(t), t.pf, t.pa, fmt(t.expected_wins, 1), signed(t.over), `${t.close_w}-${t.close_l}`]))}
+${viewData(['Team', 'Record', 'Points for', 'Points against', 'Expected wins', 'Difference', 'One-score games'], st.map(t => [teamName(T, t.team), rec(t), t.pf, t.pa, fmt(t.expected_wins, 1), signed(t.over, 2), `${t.close_w}-${t.close_l}${t.close_t ? `-${t.close_t}` : ''}`]))}
 <p class="src">Expected wins use the points formula (points for to the power 2.37, over the sum of both). Source: nflverse.</p>
 <div class="card"><p class="verdict">Does it last? Teams that win most of their close games don't keep doing it.</p>
 <p>Since ${d.luck.close.from}, ${L.team_seasons} teams won at least 75% of five or more one-score games. The next season they won ${pct(L.close_pct_next)} of their close games on average, and their overall win rate fell from ${pct(L.win)} to ${pct(L.win_next)}. Some of that fall happens to any team coming off a great season, but the close-game record itself drops back to about half. <a href="/lucky/">What carries over and what doesn't →</a></p></div>
@@ -122,7 +122,7 @@ export function scorecard(d) {
 ${bars(S.by_era.flatMap(e => [{ label: `${eraName(e)}: our model`, value: e.model.accuracy * 100, cls: 'neg', tip: `${eraName(e)}: our model ${pct(e.model.accuracy, 1)} of ${fmt(e.model.games)} games` },
     { label: `${eraName(e)}: betting market`, value: e.market.accuracy * 100, cls: 'pos', tip: `${eraName(e)}: market ${pct(e.market.accuracy, 1)}` }]), { xLabel: 'Share of games where the favorite won (%)', fmt: v => `${v.toFixed(1)}%`, min: 50, max: 72, left: 230 })}
 ${viewData(['Era', 'Our model', 'Betting market', 'Games'], eraRows)}
-${S.by_era.length >= 4 && S.by_era.every(e => e.market.accuracy > e.model.accuracy && e.market.brier < e.model.brier) ? `<p>The market beat us in every era, on both winners picked and the Brier score.</p>` : `<p>Era by era, the market ${S.by_era.filter(e => e.market.accuracy > e.model.accuracy).length} of ${S.by_era.length} times picked more winners.</p>`}
+${S.by_era.length === d.meta.eras.length && S.by_era.every(e => e.market.accuracy > e.model.accuracy && e.market.brier < e.model.brier) ? `<p>The market beat us in every era, on both winners picked and the Brier score.</p>` : `<p>Era by era, the market ${S.by_era.filter(e => e.market.accuracy > e.model.accuracy).length} of ${S.by_era.length} times picked more winners.</p>`}
 <h2>Season by season</h2>
 ${lines([{ name: 'Betting market', cls: 'b', points: S.by_season.map(s => [s.season, +(s.market.accuracy * 100).toFixed(1)]) },
     { name: 'Our model', cls: 'a', points: S.by_season.map(s => [s.season, +(s.model.accuracy * 100).toFixed(1)]) }],

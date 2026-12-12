@@ -41,6 +41,7 @@ def test_fit_logit_recovers_sign():
 
 def test_tiebreak_head_to_head_beats_coin_flip():
     import random
+
     from fbn.model import _rank
     # teams 0 and 1 tied; 1 swept 0 head-to-head, 0 has the better division record
     H = [[0, 0], [2, 0]]
@@ -51,6 +52,7 @@ def test_tiebreak_head_to_head_beats_coin_flip():
 
 def test_tiebreak_three_team_wildcard_needs_a_sweep():
     import random
+
     from fbn.model import _rank
     # 0 beat 1, 1 beat 2, 2 beat 0: no sweep, so conference record decides (team 2 best)
     H = [[0, 1, 0], [0, 0, 1], [1, 0, 0]]
@@ -60,6 +62,7 @@ def test_tiebreak_three_team_wildcard_needs_a_sweep():
 
 def test_score_leaves_pickems_out_of_winner_counts():
     import pandas as pd
+
     from fbn.model import score
     df = pd.DataFrame({"y": [1.0, 0.0, 1.0], "p": [0.5, 0.3, 0.7]})
     r = score(df, "p")

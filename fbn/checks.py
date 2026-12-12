@@ -15,13 +15,12 @@ def run(res: dict, offline: bool = False) -> list[str]:
     st = res["teams"]["standings"]
     if len(st) != 32:
         p.append(f"standings: {len(st)} teams, expected 32")
-    games = [g for g in res["games"] if g["home_score"] is not None]
     if res["meta"]["through_week"] and any(g["week"] < res["meta"]["through_week"] and g["home_score"] is None and g["type"] == "REG"
                                            for g in res["games"]):
         early = [g for g in res["games"] if g["week"] < res["meta"]["through_week"] and g["home_score"] is None and g["type"] == "REG"]
         if any(g["day"] <= str(dt.date.today()) for g in early):
             p.append(f"schedule: {len(early)} games from before week {res['meta']['through_week']} have no score, e.g. {early[0]['game_id']}")
-    del games
+
     w = sum(t["w"] for t in st)
     l_ = sum(t["l"] for t in st)
     if w != l_:
