@@ -14,10 +14,6 @@ on:
         description: "Ignore cadence and refresh every enabled source"
         type: boolean
         default: false
-      only:
-        description: "Comma-separated sources to run (only nflverse today)"
-        type: string
-        default: ""
       accept_drops:
         description: "Raw tables allowed to shrink this run (comma-separated); see fbn/completeness.py"
         type: string
@@ -82,7 +78,6 @@ jobs:
         run: |
           ARGS=""
           if [ "${{ inputs.force }}" = "true" ]; then ARGS="$ARGS --force"; fi
-          if [ -n "${{ inputs.only }}" ]; then ARGS="$ARGS --only ${{ inputs.only }}"; fi
           python -m fbn run $ARGS
 
       - name: Save the private store
@@ -106,7 +101,8 @@ jobs:
 
       - name: Commit data snapshot
         id: commit
-        if: always() && github.ref == 'refs/heads/main' && steps.claims.outcome != 'failure'
+        # publish only when the pipeline AND the claim guards explicitly succeeded (a skipped check is not a pass)
+        if: always() && github.ref == 'refs/heads/main' && steps.run.outcome == 'success' && steps.claims.outcome == 'success'
         run: |
           cd data
           tail -n 2000 run_log.jsonl > run_log.tmp 2>/dev/null || true
@@ -180,7 +176,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ -f .github/workflows/site.yml ]; then
+          if [ -f .github/workflows/site.yml ] && [ -f "$RUNNER_TEMP/published" ]; then
             gh api -X POST "repos/${{ github.repository }}/actions/workflows/site.yml/dispatches" -f ref=main || echo "::warning::site dispatch failed"
           fi
           gh api -X POST "repos/${{ github.repository }}/actions/workflows/heartbeat.yml/dispatches" -f ref=main || echo "::warning::heartbeat dispatch failed"

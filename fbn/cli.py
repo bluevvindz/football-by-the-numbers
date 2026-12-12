@@ -17,10 +17,7 @@ from fbn.core import Http, SourceResult, State, data_dir, load_sources_config, l
 TABLES = ["schedules", "contracts", "players"]
 
 
-def make_http(offline: bool):
-    if offline:
-        from fbn.testing import FixtureHttp
-        return FixtureHttp()
+def make_http():
     return Http()
 
 
@@ -30,6 +27,8 @@ def raw_missing() -> bool:
 
 def ingest(force: bool, offline: bool) -> dict:
     from fbn.sources import nflverse
+    if offline:   # use the local store as it is: no network
+        return {"nflverse": {"status": "skipped_offline"}}
     cfg, state, results = load_sources_config(), State(), {}
     c = cfg["nflverse"]
     since = state.hours_since_success("nflverse")
@@ -38,7 +37,7 @@ def ingest(force: bool, offline: bool) -> dict:
     s = state.source("nflverse")
     s["last_attempt_at"] = utcnow().isoformat()
     try:
-        res: SourceResult = nflverse.run(c, make_http(offline), force=force)
+        res: SourceResult = nflverse.run(c, make_http(), force=force)
         s.update({"status": "ok", "last_success_at": utcnow().isoformat(), "rows": res.rows, "consecutive_failures": 0,
                   "last_error": None, "detail": res.detail, "last_data_date": res.last_data_date})
         results["nflverse"] = {"status": "ok", "rows": res.rows, "detail": res.detail}
@@ -81,6 +80,8 @@ def cmd_run(args) -> int:
     report["ingest"] = ingest(args.force, args.offline)
     problems: list[str] = []
     result = None
+    # a source that failed this run blocks publishing, even if an older copy of its data is on disk
+    problems += [f"ingest: {n} failed: {r.get('error')}" for n, r in report["ingest"].items() if r.get("status") == "failed"]
     try:
         report["load"] = row_counts()
         report["completeness"] = completeness.check(report["load"])
@@ -119,7 +120,7 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="fbn")
     p.add_argument("command", choices=["run", "ingest"])
     p.add_argument("--force", action="store_true", help="ignore cadence and re-download past seasons")
-    p.add_argument("--offline", action="store_true", help="serve fixture payloads instead of calling the network")
+    p.add_argument("--offline", action="store_true", help="skip downloading; rebuild from the local raw store")
     p.add_argument("--no-publish", action="store_true")
     args = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s", stream=sys.stdout)

@@ -28,11 +28,11 @@ SMALL = {
     "schedules": (f"{BASE}/schedules/games.csv", "csv",
                   {"game_id", "season", "game_type", "week", "gameday", "gametime", "home_team", "away_team",
                    "home_score", "away_score", "result", "location", "home_rest", "away_rest", "home_moneyline",
-                   "away_moneyline", "spread_line", "referee", "roof", "temp", "weekday", "div_game"}, 7_000),
+                   "away_moneyline", "spread_line", "total", "total_line", "wind", "referee", "roof", "temp", "weekday", "div_game"}, 7_000),
     "contracts": (f"{BASE}/contracts/historical_contracts.parquet", "parquet",
                   {"player", "position", "team", "year_signed", "years", "apy", "apy_cap_pct", "gsis_id"}, 40_000),
     "players": (f"{BASE}/players/players.parquet", "parquet",
-                {"gsis_id", "pfr_id", "display_name", "position", "birth_date", "draft_pick"}, 20_000),
+                {"gsis_id", "display_name", "position", "birth_date"}, 20_000),
 }
 
 
@@ -56,6 +56,7 @@ def run(cfg: dict, http, force: bool = False) -> SourceResult:
             raise SourceError(f"{table}: nflverse layout changed, missing columns {sorted(missing)}")
         if len(df) < min_rows:
             raise SourceError(f"{table}: only {len(df)} rows (expected at least {min_rows})")
+        df = df[sorted(need)]   # keep only the columns we use (drops e.g. Pro Football Reference ids)
         if table == "schedules":
             df["referee"] = df["referee"].astype("string")
         write_parquet(df, raw_dir(table) / "data.parquet")
@@ -98,6 +99,9 @@ def run(cfg: dict, http, force: bool = False) -> SourceResult:
         need = {"nflverse_game_id", "nflverse_play_id", "is_play_action", "is_screen_pass", "is_rpo", "is_motion", "n_blitzers"}
         if need - set(df.columns):
             raise SourceError(f"ftn {season}: missing columns {sorted(need - set(df.columns))}")
+        df = df[sorted(need)]
+        if df.duplicated(["nflverse_game_id", "nflverse_play_id"]).any():
+            raise SourceError(f"ftn {season}: repeated play ids")
         write_parquet(df, path)
         rows += len(df)
     detail["season"] = cur

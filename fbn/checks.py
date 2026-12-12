@@ -7,6 +7,7 @@ import datetime as dt
 import pandas as pd
 
 from fbn import load
+from fbn.core import public_dir
 
 
 def run(res: dict, offline: bool = False) -> list[str]:
@@ -14,6 +15,13 @@ def run(res: dict, offline: bool = False) -> list[str]:
     st = res["teams"]["standings"]
     if len(st) != 32:
         p.append(f"standings: {len(st)} teams, expected 32")
+    games = [g for g in res["games"] if g["home_score"] is not None]
+    if res["meta"]["through_week"] and any(g["week"] < res["meta"]["through_week"] and g["home_score"] is None and g["type"] == "REG"
+                                           for g in res["games"]):
+        early = [g for g in res["games"] if g["week"] < res["meta"]["through_week"] and g["home_score"] is None and g["type"] == "REG"]
+        if any(g["day"] <= str(dt.date.today()) for g in early):
+            p.append(f"schedule: {len(early)} games from before week {res['meta']['through_week']} have no score, e.g. {early[0]['game_id']}")
+    del games
     w = sum(t["w"] for t in st)
     l_ = sum(t["l"] for t in st)
     if w != l_:
@@ -23,12 +31,33 @@ def run(res: dict, offline: bool = False) -> list[str]:
         con = load.connect()
         season = res["meta"]["season"]
         pb = con.sql(f"""select game_id, max(total_home_score) h, max(total_away_score) a from pbp where season={season}
-                         and season_type='REG' group by 1""").df()
+                         group by 1""").df()   # regular season and playoffs alike, joined on the game id
         g = pd.DataFrame(res["games"])
         g = g[g.home_score.notna()].merge(pb, on="game_id", how="left")
-        bad = g[(g.h != g.home_score) | (g.a != g.away_score)]
+        old = pd.to_datetime(g.day).dt.date <= dt.date.today() - dt.timedelta(days=3)
+        nopbp = g[g.h.isna() & old]
+        if len(nopbp):
+            p.append(f"play-by-play missing for {len(nopbp)} finished games older than 3 days, e.g. {nopbp.game_id.iloc[0]}")
+        bad = g[g.h.notna() & ((g.h != g.home_score) | (g.a != g.away_score))]
         if len(bad) > 0:
             p.append(f"scores: {len(bad)} games where play-by-play and the schedule disagree, e.g. {bad.game_id.iloc[0]}")
+        # a game that should be over but has no score is a hole in the data, not an upcoming game
+        sch = load.schedules()
+        due = sch[(sch.season >= season) & sch.result.isna() & (pd.to_datetime(sch.gameday).dt.date <= dt.date.today() - dt.timedelta(days=2))]
+        if len(due):
+            p.append(f"schedule: {len(due)} games dated 2+ days ago have no final score, e.g. {due.game_id.iloc[0]} on {due.gameday.iloc[0]}")
+    # finished games never disappear between runs
+    prev = public_dir() / "site.json"
+    if prev.exists():
+        try:
+            import json
+            old_ids = {x["game_id"] for x in json.loads(prev.read_text()).get("games", []) if x.get("home_score") is not None}
+            now_ids = {x["game_id"] for x in res["games"] if x["home_score"] is not None}
+            gone = old_ids - now_ids
+            if gone and json.loads(prev.read_text())["meta"]["season"] == res["meta"]["season"]:
+                p.append(f"games: {len(gone)} finished games from the last published run are gone, e.g. {sorted(gone)[0]}")
+        except (ValueError, KeyError):
+            pass
     sc = res["scorecard"]["overall"]
     if not 0.58 <= sc["model"]["accuracy"] <= 0.72:
         p.append(f"model accuracy {sc['model']['accuracy']} outside the plausible 58-72% band")

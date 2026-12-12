@@ -41,7 +41,12 @@ def build() -> dict:
     next_week = int(upcoming.week.min()) if len(upcoming) else None
     games_next = upcoming[upcoming.week == next_week] if next_week else upcoming.iloc[:0]
 
+    finals = g[g.result.notna()]
+    pbp_games = {r[0] for r in con.sql("select distinct game_id from pbp").fetchall()}
+    missing_pbp = sorted(set(finals.game_id) - pbp_games)
     res = {
+        "coverage": {"finals": int(len(finals)), "with_pbp": int(len(finals) - len(missing_pbp)), "missing_pbp": missing_pbp[:20],
+                     "first_season": int(g.season.min())},
         "meta": {"built_at": utcnow().isoformat(), "season": season, "through_week": through_week,
                  "last_game_date": str(played.gameday.max()), "last_full_season": last_full, "regular_season_done": bool(done_reg),
                  "next_week": next_week, "eras": E, "first_season": int(g.season.min())},

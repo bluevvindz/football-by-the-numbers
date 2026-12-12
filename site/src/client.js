@@ -34,14 +34,16 @@
       const dr = M.elo[h] + (neutral ? 0 : M.hfa_elo) - M.elo[a];
       const pe = 1 / (1 + Math.pow(10, -dr / 400));
       const c = M.coef;
-      let z = c.intercept + c.logit_elo * Math.log(pe / (1 - pe)) + c.epa_diff * (M.epa[h] - M.epa[a]);
-      if (neutral) z -= c.intercept;
+      // a hypothetical game on equal rest; scheduled games on the schedule page also count rest
+      const z = (neutral ? 0 : c.home) + c.logit_elo * Math.log(pe / (1 - pe)) + c.epa_diff * (M.epa[h] - M.epa[a]);
       return 1 / (1 + Math.exp(-z));
     };
     const pct = p => Math.round(p * 100) + '%';
     function draw() {
       const h = $('#mh').value, a = $('#ma').value;
-      if (h === a) { $('#mtext').textContent = 'Pick two different teams.'; return; }
+      const bars = $('#mbars');
+      if (h === a) { $('#mtext').textContent = 'Pick two different teams.'; if (bars) bars.hidden = true; return; }
+      if (bars) bars.hidden = false;
       const p = prob(h, a);
       $('#mhp').textContent = `${h} ${pct(p)}`; $('#map').textContent = `${pct(1 - p)} ${a}`;
       $('#mhb').style.width = p * 100 + '%'; $('#mab').style.width = (1 - p) * 100 + '%';
@@ -75,8 +77,7 @@
       s += `<line class="ref" x1="${L}" x2="${W - R}" y1="${y(0.5)}" y2="${y(0.5)}"/>`;
       s += `<path class="line a" d="${g.wp.map((v, i) => (i ? 'L' : 'M') + x(v[0]).toFixed(1) + ',' + y(mp(v[1])).toFixed(1)).join('')}"/>`;
       g.key.forEach((k, i) => {
-        const sec = (k.qtr - 1) * 900 + (900 - (+k.clock.split(':')[0] * 60 + +k.clock.split(':')[1]));
-        const near = g.wp.reduce((a, b) => (Math.abs(b[0] - sec) < Math.abs(a[0] - sec) ? b : a));
+        const near = [k.el, k.wp];   // exact game time and win chance of the play, from the pipeline
         s += `<circle class="pt b hov" cx="${x(near[0]).toFixed(1)}" cy="${y(mp(near[1])).toFixed(1)}" r="7" data-tip="${esc(`Play ${i + 1}: ${k.play}`)}"/><text class="ptlab" x="${x(near[0]).toFixed(1)}" y="${(y(mp(near[1])) + 4).toFixed(1)}" text-anchor="middle" style="fill:#fff;font-weight:700;font-size:10px;pointer-events:none">${i + 1}</text>`;
       });
       const lastP = mp(g.wp[g.wp.length - 1][1]);
