@@ -1,5 +1,5 @@
 // Copy rules: no em dashes in prose, no loaded words, never "decided"/"favored" about referees.
-const BANNED = [/—/, /\bnormal\b/i, /\brigged\b/i, /\bdecided the game\b/i, /\block\b/i, /\bguaranteed?\b/i, /\bbest bet\b/i, /\bpicks? of the week\b/i, /\bdelve\b/i, /\bunlock\b/i];
+const BANNED = [/—/, /\bnormal\b/i, /\brigged\b/i, /\bdecided the game\b/i, /(?<!\.)\b[Ll]ock\b/, /\bguaranteed?\b/i, /\bbest bet\b/i, /\bpicks? of the week\b/i, /\bdelve\b/i, /\bunlock\b/i];
 export function lintCopy(pages) {
   const out = [];
   for (const p of pages) {

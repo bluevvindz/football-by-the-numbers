@@ -52,7 +52,24 @@ main>.wrap>.bleed:first-child{margin-top:-28px}
 .pill{display:inline-block;font-size:12px;padding:2px 9px;border-radius:999px;background:var(--faint);color:var(--dim);font-weight:600}
 .pill.pos{background:color-mix(in srgb,var(--pos) 25%,transparent);color:var(--ink)}.pill.neg{background:color-mix(in srgb,var(--neg) 25%,transparent);color:var(--ink)}
 .chartwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
-@media(max-width:640px){.chartwrap svg.chart{width:620px;max-width:none}.chartwrap.small svg.chart{width:520px}}
+/* SVG charts scale to the screen; on a phone their text is drawn larger so it stays readable */
+/* HTML bar charts */
+.hb{margin:10px 0 4px;font-size:13.5px}
+.hbr{display:grid;grid-template-columns:minmax(110px,34%) minmax(0,1fr);gap:4px 12px;align-items:center;min-height:26px}
+.hbl{text-align:right;line-height:1.25}.hbl a{text-decoration:none}.hbl a:hover{text-decoration:underline}
+.hbt{position:relative;height:18px;margin-right:4.2em}.hb.div .hbt{margin-right:7.5em}
+.hbt i{position:absolute;top:0;bottom:0;border-radius:3px;background:var(--neg)}.hbt i.pos{background:var(--pos)}.hbt i.mute{background:#3d5946}
+.hbt em{position:absolute;top:50%;transform:translateY(-50%);font-style:normal;white-space:nowrap;font-variant-numeric:tabular-nums}.hbt em small{color:var(--dim);font-size:12px}
+.hbt.zero::before{content:"";position:absolute;left:var(--z);top:-4px;bottom:-4px;width:1px;background:var(--dim)}
+.hbr.hov:hover .hbt i{opacity:.8}
+.hbx .hbt{height:16px;border-top:1px solid var(--line);margin-top:4px}.hbx b,.hbh b{position:absolute;font-weight:400;color:var(--dim);font-size:12px;white-space:nowrap}.hbx b{transform:translateX(-50%);top:2px}
+.hbh .hbt{height:20px}.hbh b{top:0;font-weight:600;font-size:12.5px}.hbh b.pos{color:var(--pos);padding-left:6px}.hbh b.neg{color:var(--neg);padding-right:6px}
+.hbcap{color:var(--dim);font-size:12.5px;margin:4px 4.2em 0 calc(min(34%,9999px) + 12px);text-align:center;max-width:none}
+.hbr.me .hbl{font-weight:800;color:var(--accent)}.hbr.me .hbt i{outline:2px solid var(--accent);outline-offset:1px}
+tr.me td{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+@media(max-width:640px){.hbcap{margin:4px 0 0}.hbr{grid-template-columns:minmax(0,1fr);gap:2px}.hbl{text-align:left;font-size:13px}.hbr{margin-bottom:6px}.hbx .hbl,.hbh .hbl{display:none}}
+nav.links{mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);padding-right:28px}
+.teamfilter{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0 4px}
 svg.chart{width:100%;height:auto;display:block;font:12px Inter,system-ui,sans-serif;overflow:visible}
 svg.chart .grid{stroke:var(--faint)}svg.chart .axis{stroke:var(--dim);stroke-width:1}
 svg.chart .ref{stroke:var(--dim);stroke-dasharray:4 4}
@@ -182,6 +199,9 @@ input[type=range]{flex:1;min-width:180px;accent-color:var(--accent);height:44px}
 .pb{display:inline-block;height:8px;border-radius:4px;background:var(--accent);vertical-align:middle;margin-right:6px}
 .loading{color:var(--dim);padding:20px 0}
 @media(max-width:640px){.field{aspect-ratio:1.15;min-height:0}.chip{min-width:32px;padding:2px 4px}.chip img{display:none}}
+/* phone overrides last, so they win */
+@media(max-width:640px){svg.chart .tick,svg.chart .eralab,svg.chart .val{font-size:19px}svg.chart .axlab,svg.chart .rowlab,svg.chart .endlab,svg.chart .ptlab,svg.chart .lab{font-size:21px}svg.chart .dot{r:5px}}
+@media(max-width:640px){table{font-size:12.5px}th{white-space:normal;font-size:11.5px;vertical-align:bottom}th,td{padding:6px 7px 6px 0}}
 `;
 
 // Team colours for the favourite-team theme, applied before first paint so pages don't flash.

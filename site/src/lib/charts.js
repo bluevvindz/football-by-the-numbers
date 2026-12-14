@@ -12,45 +12,39 @@ function ticks(lo, hi, n = 5) {
   return out;
 }
 
-// Diverging horizontal bars: rows [{label, value, tip, note}], positive = orange, negative = blue.
-export function divBars(rows, { xLabel, fmt = v => (v > 0 ? '+' : '') + v.toFixed(1), posLabel, negLabel, width = 720, rowH = 26, href } = {}) {
-  const left = 118, right = 150, top = 30, h = top + rows.length * rowH + 40;
-  const max = Math.max(1, ...rows.map(r => Math.abs(r.value))) * 1.05;
-  const x = scale(-max, max, left, width - right);
-  let s = `<svg class="chart" viewBox="0 0 ${width} ${h}" role="img" aria-label="${esc(xLabel)}">`;
-  for (const t of ticks(-max, max, 6)) s += `<line class="grid" x1="${x(t)}" x2="${x(t)}" y1="${top - 6}" y2="${h - 34}"/><text class="tick" x="${x(t)}" y="${h - 18}" text-anchor="middle">${t > 0 ? '+' : ''}${t}</text>`;
-  if (negLabel) s += `<text class="lab neg" x="${x(0) - 8}" y="${top - 12}" text-anchor="end">← ${esc(negLabel)}</text>`;
-  if (posLabel) s += `<text class="lab pos" x="${x(0) + 8}" y="${top - 12}">${esc(posLabel)} →</text>`;
-  rows.forEach((r, i) => {
-    const y = top + i * rowH, x0 = x(Math.min(0, r.value)), w = Math.abs(x(r.value) - x(0));
-    const label = href ? `<a href="${href(r)}"><text class="rowlab" x="${left - 10}" y="${y + rowH / 2 + 4}" text-anchor="end">${esc(r.label)}</text></a>` : `<text class="rowlab" x="${left - 10}" y="${y + rowH / 2 + 4}" text-anchor="end">${esc(r.label)}</text>`;
-    s += `<g class="hov" data-tip="${esc(r.tip || '')}">${label}<rect class="${r.value >= 0 ? 'pos' : 'neg'}" x="${x0}" y="${y + 4}" width="${Math.max(1, w)}" height="${rowH - 8}" rx="3"/>`;
-    s += `<text class="val" x="${r.value >= 0 ? x(r.value) + 6 : x(0) + 6}" y="${y + rowH / 2 + 4}">${esc(fmt(r.value))}${r.note ? `<tspan class="dimt"> ${esc(r.note)}</tspan>` : ''}</text></g>`;
-  });
-  s += `<line class="axis" x1="${x(0)}" x2="${x(0)}" y1="${top - 6}" y2="${h - 34}"/><text class="axlab" x="${(left + width - right) / 2}" y="${h - 2}" text-anchor="middle">${esc(xLabel)}</text></svg>`;
-  return s;
+// Bar charts are HTML rows (not SVG) so they reflow on a phone: label above the bar under 640px.
+const pctOf = (x0, x1) => v => Math.max(0, Math.min(100, (v - x0) / (x1 - x0 || 1) * 100));
+function tickRow(tk, X, f) {
+  return `<div class="hbr hbx" aria-hidden="true"><span class="hbl"></span><span class="hbt">${tk.map(t => `<b style="left:${X(t).toFixed(2)}%">${esc(f(t))}</b>`).join('')}</span></div>`;
 }
 
-// Simple horizontal bars, all positive: rows [{label, value, tip, cls}]
-export function bars(rows, { xLabel, fmt = v => v.toFixed(2), width = 720, rowH = 28, left = 260, max: mx, min: mn } = {}) {
-  const right = 70, top = 10, h = top + rows.length * rowH + 40;
+// Diverging horizontal bars: rows [{label, value, tip, note, team}], positive = orange, negative = blue.
+export function divBars(rows, { xLabel, fmt = v => (v > 0 ? '+' : '') + v.toFixed(1), posLabel, negLabel, href } = {}) {
+  const max = Math.max(1, ...rows.map(r => Math.abs(r.value))) * 1.05, X = pctOf(-max, max), z = X(0);
+  let s = `<div class="hb div" role="img" aria-label="${esc(xLabel)}">`;
+  if (posLabel || negLabel) s += `<div class="hbr hbh" aria-hidden="true"><span class="hbl"></span><span class="hbt"><b class="neg" style="right:${(100 - z).toFixed(2)}%">← ${esc(negLabel || '')}</b><b class="pos" style="left:${z.toFixed(2)}%">${esc(posLabel || '')} →</b></span></div>`;
+  for (const r of rows) {
+    const a = X(Math.min(0, r.value)), w = Math.abs(X(r.value) - z), lab = href ? `<a href="${href(r)}">${esc(r.label)}</a>` : esc(r.label);
+    s += `<div class="hbr hov" data-tip="${esc(r.tip || '')}"${r.team ? ` data-team="${esc(r.team)}"` : ''}><span class="hbl">${lab}</span><span class="hbt zero" style="--z:${z.toFixed(2)}%"><i class="${r.value >= 0 ? 'pos' : 'neg'}" style="left:${a.toFixed(2)}%;width:${Math.max(.4, w).toFixed(2)}%"></i><em style="left:calc(${(r.value >= 0 ? X(r.value) : z).toFixed(2)}% + 6px)">${esc(fmt(r.value))}${r.note ? ` <small>${esc(r.note)}</small>` : ''}</em></span></div>`;
+  }
+  return s + tickRow(ticks(-max, max, 6), X, t => `${t > 0 ? '+' : ''}${t}`) + `<p class="hbcap">${esc(xLabel)}</p></div>`;
+}
+
+// Simple horizontal bars: rows [{label, value, tip, cls, team}]
+export function bars(rows, { xLabel, fmt = v => v.toFixed(2), max: mx, min: mn } = {}) {
   const lo = Math.min(0, mn ?? Math.min(...rows.map(r => r.value))), hi = mx ?? Math.max(...rows.map(r => r.value)) * 1.08;
-  const x = scale(lo, hi, left, width - right);
-  let s = `<svg class="chart" viewBox="0 0 ${width} ${h}" role="img" aria-label="${esc(xLabel)}">`;
-  for (const t of ticks(lo, hi, 5)) s += `<line class="grid" x1="${x(t)}" x2="${x(t)}" y1="${top}" y2="${h - 34}"/><text class="tick" x="${x(t)}" y="${h - 18}" text-anchor="middle">${t}</text>`;
-  rows.forEach((r, i) => {
-    const y = top + i * rowH, x0 = x(Math.min(0, r.value)), w = Math.abs(x(r.value) - x(0));
-    s += `<g class="hov" data-tip="${esc(r.tip || '')}"><text class="rowlab" x="${left - 10}" y="${y + rowH / 2 + 4}" text-anchor="end">${esc(r.label)}</text>`;
-    s += `<rect class="${r.cls || (r.value >= 0 ? 'pos' : 'neg')}" x="${x0}" y="${y + 5}" width="${Math.max(1, w)}" height="${rowH - 10}" rx="3"/>`;
-    s += `<text class="val" x="${x(Math.max(0, r.value)) + 6}" y="${y + rowH / 2 + 4}">${esc(fmt(r.value))}</text></g>`;
-  });
-  s += `<line class="axis" x1="${x(0)}" x2="${x(0)}" y1="${top}" y2="${h - 34}"/><text class="axlab" x="${(left + width - right) / 2}" y="${h - 2}" text-anchor="middle">${esc(xLabel)}</text></svg>`;
-  return s;
+  const X = pctOf(lo, hi), z = X(0);
+  let s = `<div class="hb" role="img" aria-label="${esc(xLabel)}">`;
+  for (const r of rows) {
+    const a = X(Math.min(0, r.value)), w = Math.abs(X(r.value) - z);
+    s += `<div class="hbr hov" data-tip="${esc(r.tip || '')}"${r.team ? ` data-team="${esc(r.team)}"` : ''}><span class="hbl">${esc(r.label)}</span><span class="hbt${lo < 0 ? ' zero' : ''}" style="--z:${z.toFixed(2)}%"><i class="${r.cls || (r.value >= 0 ? 'pos' : 'neg')}" style="left:${a.toFixed(2)}%;width:${Math.max(.4, w).toFixed(2)}%"></i><em style="left:calc(${X(Math.max(0, r.value)).toFixed(2)}% + 6px)">${esc(fmt(r.value))}</em></span></div>`;
+  }
+  return s + tickRow(ticks(lo, hi, 5), X, t => `${t}`) + `<p class="hbcap">${esc(xLabel)}</p></div>`;
 }
 
 // Line chart over seasons with shaded, named era bands. series [{name, cls, points:[[x,y]]}]
 export function lines(series, { yLabel, xLabel = 'Season', eras = [], fmt = v => v, yMin, yMax, width = 720, height = 300, ref } = {}) {
-  const left = 56, right = 120, top = 34, bottom = 40;
+  const one = series.length === 1, left = 64, right = one ? 24 : 150, top = 48, bottom = 44;   // one series: its name is the chart title, no end label
   const xs = series.flatMap(s => s.points.map(p => p[0])), ys = series.flatMap(s => s.points.map(p => p[1])).filter(v => v != null);
   const x0 = Math.min(...xs), x1 = Math.max(...xs);
   const lo = yMin ?? Math.min(...ys), hi = yMax ?? Math.max(...ys);
@@ -60,7 +54,7 @@ export function lines(series, { yLabel, xLabel = 'Season', eras = [], fmt = v =>
     const a = Math.max(e.from, x0) - 0.5, b = Math.min(e.to, x1) + 0.5;
     if (b <= a) return;
     s += `<rect class="era${i % 2}" x="${x(a)}" y="${top - 22}" width="${x(b) - x(a)}" height="${height - bottom - top + 22}"/>`;
-    s += `<text class="eralab" x="${(x(a) + x(b)) / 2}" y="${top - 8}" text-anchor="middle">${esc(e.name)}</text>`;
+    s += `<text class="eralab" x="${(x(a) + x(b)) / 2}" y="${x(b) - x(a) < 50 ? top - 27 : top - 8}" text-anchor="middle">${esc(e.name)}</text>`;
   });
   for (const t of ticks(lo, hi, 5)) s += `<line class="grid" x1="${left}" x2="${width - right}" y1="${y(t)}" y2="${y(t)}"/><text class="tick" x="${left - 6}" y="${y(t) + 4}" text-anchor="end">${esc(fmt(t))}</text>`;
   for (const t of ticks(x0, x1, 7)) s += `<text class="tick" x="${x(t)}" y="${height - bottom + 16}" text-anchor="middle">${t}</text>`;
@@ -70,10 +64,10 @@ export function lines(series, { yLabel, xLabel = 'Season', eras = [], fmt = v =>
     s += `<path class="line ${se.cls}" d="${pts.map((p, i) => (i ? 'L' : 'M') + r1(x(p[0])) + ',' + r1(y(p[1]))).join('')}"/>`;
     for (const p of pts) s += `<circle class="dot ${se.cls} hov" cx="${r1(x(p[0]))}" cy="${r1(y(p[1]))}" r="3.2" data-tip="${esc(`${se.name}, ${p[0]}: ${fmt(p[1])}`)}"/>`;
     const last = pts[pts.length - 1];
-    s += `<text class="endlab ${se.cls}" x="${x(last[0]) + 8}" y="${y(last[1]) + 4}">${esc(se.name)}</text>`;
+    if (!one) s += `<text class="endlab ${se.cls}" x="${x(last[0]) + 8}" y="${y(last[1]) + 4}">${esc(se.name)}</text>`;
   });
-  s += `<text class="axlab" x="${left}" y="${top - 24}" text-anchor="start" transform="translate(0,0)">${esc(yLabel)}</text>`;
-  s += `<text class="axlab" x="${(left + width - right) / 2}" y="${height - 4}" text-anchor="middle">${esc(xLabel)}</text></svg>`;
+  s += `<text class="axlab" x="4" y="${top - 28}" text-anchor="start">${esc(yLabel)}</text>`;
+  s += `<text class="axlab" x="${(left + width - right) / 2}" y="${height - 2}" text-anchor="middle">${esc(xLabel)}</text></svg>`;
   return s;
 }
 

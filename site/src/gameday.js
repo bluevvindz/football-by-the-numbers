@@ -29,12 +29,13 @@ function theme() {
   else {
     const acc = [t.c2, t.c1, '#ffc83d'].find(c => lum(c) > .18) || '#ffc83d';   // readable on the dark ground
     r.setProperty('--accent', acc); r.setProperty('--t1', t.c1); r.setProperty('--t2', t.c2);
-    band.innerHTML = `${badge(t)}<div><b>${esc(t.name)}</b><br><span>${t.w}-${t.l}${t.tie ? '-' + t.tie : ''} · ${t.over >= 0 ? '+' : ''}${t.over.toFixed(1)} wins vs scoring · playoff chance ${pctB(t.playoffs)}</span></div><a href="/teams/${t.team.toLowerCase()}/">Team page →</a>`;
+    band.innerHTML = `${badge(t)}<div><b>${esc(t.name)}</b><br><span>${t.w}-${t.l}${t.tie ? '-' + t.tie : ''} · ${esc(luckText(t.over).toLowerCase())} · ${pctB(t.playoffs)} chance to make the playoffs</span></div><a href="${link('teams/' + t.team.toLowerCase())}">Team page →</a>`;
     band.classList.add('on');
     if (pitch) showCard(t.team);
     if (picksEl && t.conf !== conf) setConf(t.conf);
   }
   document.querySelectorAll('.chip').forEach(c => c.classList.toggle('fav', c.dataset.t === fav));
+  document.querySelectorAll('.hbr[data-team]').forEach(r => r.classList.toggle('me', r.dataset.team === fav));
   if (picksEl) drawRace();
 }
 favSel.addEventListener('change', () => { fav = favSel.value; try { localStorage.setItem('log-fav', fav); } catch (e) {} theme(); });
@@ -58,6 +59,7 @@ function standingsThrough(w) {
 // One source for luck and play thresholds: the field chips, the lists, the card headline and the card's chips all use these.
 const LUCK = .75, GOODP = .05;
 const luckState = over => over >= LUCK ? 'lk' : over <= -LUCK ? 'ul' : '';
+const luckText = over => { const ls = luckState(over); return ls === 'lk' ? `Won ${over.toFixed(1)} more than its points predict` : ls === 'ul' ? `Won ${(-over).toFixed(1)} fewer than its points predict` : 'Record in line with its points'; };
 const BASE = document.body.dataset.base ?? '/', link = p => (BASE === '/' ? `/${p}/` : `${BASE}${p}/index.html`);
 const netAt = (t, w) => { const r = D.net[t] || {}; let v = 0; for (const k in r) if (+k <= w) v = r[k]; return v; };
 const GOOD = 0.25;   // net EPA per play that reaches the sideline
@@ -112,7 +114,7 @@ function cardHTML(t, w) {
   const gs = teamGames(t.team, W), close = gs.filter(g => Math.abs(g.us - g.them) <= 8);
   const cw = close.filter(g => g.res === 'W').length, cl = close.filter(g => g.res === 'L').length, ct = close.length - cw - cl;
   const net = netAt(t.team, W), ls = luckState(t.over), n = gs.length;
-  const luckTxt = ls === 'lk' ? `Won ${t.over.toFixed(1)} more than its points predict` : ls === 'ul' ? `Won ${(-t.over).toFixed(1)} fewer than its points predict` : 'Record in line with its points';
+  const luckTxt = luckText(t.over);
   const chip = (d, cls, txt) => `<button type="button" class="tag drillable${cls ? ' ' + cls : ''}" data-d="${d}" aria-expanded="false">${txt} <span aria-hidden="true">▸</span></button>`;
   return `<div class="tc" data-team="${t.team}" data-w="${W}"><div class="chead"><div>${badge(t)}<div class="tname" style="margin-top:8px">${esc(t.name)}</div><div class="rec">${t.w}-${t.l}${t.tie ? '-' + t.tie : ''}${partial ? ` through Week ${W}` : ''} · ${esc(t.division)}</div></div><div class="ovr">${t.ovr}<small>Overall</small></div></div>
   <div class="attrs">${attr('Offense', t.off)}${attr('Defense', t.def)}${attr('Passing', t.pass)}${attr('Running', t.run)}${attr('Pass defense', t.pdef)}${attr('Run defense', t.rdef)}</div>
@@ -327,6 +329,18 @@ function setConf(c) { conf = c; $('#cA').setAttribute('aria-pressed', c === 'AFC
 if (picksEl) { $('#cA').onclick = () => setConf('AFC'); $('#cN').onclick = () => setConf('NFC'); }
 if (picksEl) $('#reset').onclick = () => { for (const k in picks) delete picks[k]; drawPicks(); drawRace(); };
 
+// team filter on league-wide tables (Players): All = top rows, a team = all its players with league ranks
+document.querySelectorAll('select.teampick').forEach(sel_ => {
+  const apply = () => { const v = sel_.value;
+    document.querySelectorAll(sel_.dataset.for).forEach(tb => { const n = +tb.dataset.n || 12; let k = 0;
+      tb.querySelectorAll('tbody tr').forEach((tr, i) => { const show = v ? tr.dataset.team === v : i < n; tr.hidden = !show; k += show; tr.classList.toggle('me', !v && tr.dataset.team === fav); });
+      const note = tb.closest('.tablewrap').nextElementSibling;
+      if (note && note.classList.contains('lbnote')) note.textContent = v ? (k ? `${k} ${T[v].nickname} player${k === 1 ? '' : 's'} with enough plays to rank; rank is league-wide.` : `No ${T[v].nickname} players with enough plays to rank yet.`) : `Top ${n} of ${tb.querySelectorAll('tbody tr').length} with enough plays to rank.`; });
+  };
+  if (T[fav]) sel_.value = fav;
+  sel_.addEventListener('change', apply); apply();
+});
+{ const cur = document.querySelector('nav.links a[aria-current]'); if (cur && cur.offsetLeft > innerWidth * .6) cur.parentNode.scrollLeft = cur.offsetLeft - 16; }
 if (pitch) showCard(sel);
 if (mEl) drawMatch();
 if (sitEl && D.coach.length) drawSit();
