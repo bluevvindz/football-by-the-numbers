@@ -9,14 +9,20 @@ export const SITE = {
   repo: 'https://github.com/bluevvindz/football-by-the-numbers',
 };
 
+// Team logos: ONE switch. On = logos load at runtime from ESPN's image server (never stored in this repo).
+// Off = team-colour badges everywhere. Flip to false if anyone asks us to take them down.
+export const LOGOS = true;
+
 export const NAV = [
-  ['/', 'This season'],
-  ['/odds/', 'Pick two teams'],
-  ['/scorecard/', 'Our record'],
+  ['/', 'Home'],
+  ['/odds/', 'Matchup'],
+  ['/coach/', "You're the coach"],
+  ['/race/', 'Playoff race'],
   ['/lucky/', 'Lucky or good?'],
+  ['/scorecard/', 'Our record'],
   ['/players/', 'Players'],
   ['/tendencies/', 'Tendencies'],
-  ['/myths/', 'Myths, tested'],
+  ['/myths/', 'Myths'],
   ['/market/', 'Betting lines'],
   ['/refs/', 'Referees'],
 ];

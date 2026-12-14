@@ -24,7 +24,7 @@
   window.addEventListener('scroll', () => { tip.style.display = 'none'; }, { passive: true });
 
   // ---- matchup picker: same formula as fbn/model.py prob()
-  const box = $('#matchup');
+  const box = $('#matchup[data-model]');
   if (box) {
     const M = JSON.parse(box.getAttribute('data-model'));
     const names = {};

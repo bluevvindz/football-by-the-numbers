@@ -70,9 +70,9 @@ export const CLAIMS = [
       return [ok, JSON.stringify(d.players.repeat.map(x => [x.role, x.by_era.map(e => [e.pairs, e.r])]))]; } },
   { id: 'fourth-down', page: '/myths/', quote: 'Not on fourth and short near midfield: in every era, teams that went for it gained more expected points than teams that kicked.',
     test: d => { const f = d.myths.fourth_down; return [f.length === d.meta.eras.length && f.every(e => e.go_epa > e.kick_epa && e.go_n >= 50 && e.kick_n >= 30), JSON.stringify(f.map(e => [e.go_n, e.kick_n]))]; } },
-  { id: 'cold-dome', page: '/myths/', quote: 'No steady pattern. The estimate changed sign between eras, with wide uncertainty.',
+  { id: 'cold-dome', page: '/myths/', quote: 'No steady pattern. The estimate changed sign between eras, with wide uncertainty.', optional: true,
     test: d => { const c = d.myths.cold, e = c.by_era; return [e.length >= 2 && e.some(x => x.gap_vs_spread > 0) && e.some(x => x.gap_vs_spread < 0) && e.every(x => x.gap_se && x.gap_se > 1.5) && Math.abs(c.gap_vs_spread) < 2 * c.gap_se, JSON.stringify(e.map(x => [x.gap_vs_spread, x.gap_se]))]; } },
-  { id: 'cold-nothing', page: '/myths/', quote: "so we can't tell it from zero. With only a few dozen games per era",
+  { id: 'cold-nothing', page: '/myths/', quote: "so we can't tell it from zero. With only a few dozen games per era", optional: true,
     test: d => { const c = d.myths.cold; return [Math.abs(c.gap_vs_spread) < 2 * c.gap_se && c.by_era.every(e => e.dome_visitors.games < 100), ''] ; } },
   { id: 'thursday', page: '/myths/', quote: 'A bit more often, but not clearly more than chance.',
     test: d => { const t = d.myths.thursday, n = t.thursday.games, diff = t.thursday.home_win - t.other.home_win, se = Math.sqrt(t.thursday.home_win * (1 - t.thursday.home_win) / n + t.other.home_win * (1 - t.other.home_win) / t.other.games);

@@ -1,8 +1,15 @@
 // Every page. Sentences built from numbers update themselves; fixed sentences that depend on the data
 // are guarded in claims.js (their exact wording is quoted there, so rewording here fails the build).
 import { bars, calibration, divBars, esc, lines, scatter, table, viewData } from './charts.js';
-import { SITE, asOf, fmt, niceDate, pct, rec, repeatWord, shortDate, signed, teamIndex } from './site.js';
+import { LOGOS, SITE, asOf, fmt, niceDate, pct, rec, repeatWord, shortDate, signed, teamIndex } from './site.js';
 
+export const badge = (g, size) => {
+  if (!g) return '';
+  const st = `--b1:${esc(g.c1 || '#333')};--b2:${esc(g.c2 || '#999')}${size ? `;width:${size}px;height:${size}px;font-size:${Math.round(size / 3)}px` : ''}`;
+  return LOGOS && g.logo ? `<span class="badge logo" style="${st}" aria-hidden="true"><img src="${esc(g.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove('logo');this.remove()"><span>${esc(g.team)}</span></span>`
+    : `<span class="badge" style="${st}" aria-hidden="true"><span>${esc(g.team)}</span></span>`;
+};
+const gdTeam = (gd, code) => (gd ? gd.teams.find(t => t.team === code) : null);
 const teamName = (T, t) => (T[t] ? T[t].name : t);
 const nick = (T, t) => (T[t] ? T[t].nickname : t);
 const prob = p => `${Math.round(p * 100)}%`;
@@ -20,15 +27,26 @@ function gameCard(g, T) {
 
 // ---------------------------------------------------------------- home
 
-export function home(d) {
+export function home(d, gd) {
   const T = teamIndex(d), st = [...d.teams.standings].sort((a, b) => b.over - a.over), m = d.meta;
   const r1 = v => Math.round(v * 10) / 10, over = st.filter(t => t.over >= 1.5), under = st.filter(t => t.over <= -1.5);
   const L = d.luck.close.lucky;
   const next = d.games.filter(g => d.next_games.includes(g.game_id));
   const top = st[0], bottom = st[st.length - 1];
   const body = `
+<section class="bleed" id="field"><div class="wrap">
 <div class="kicker">${m.season} season · ${asOf(m)}</div>
-<h1>Which records are real?</h1>
+<h1>Which records are lucky, and which are good?</h1>
+<p class="lede">Left to right: luck, meaning how many more (or fewer) games a team has won than its points scored and allowed predict. Bottom to top: how well it actually plays, by expected points added per play, offense minus defense. Top left is the team to watch: playing well, record says otherwise. Drag through the season or tap a team.</p>
+<div class="hero"><div>
+<div class="field" id="pitch" role="img" aria-label="Football field with every team placed by luck (left to right) and how well it plays (up and down)"></div>
+<div class="ctrl"><button class="btn go" id="play" type="button">▶ Replay the season</button><label class="dim sm" for="wk">Week <b id="wkl" style="color:var(--ink)"></b></label><input type="range" id="wk" min="2" step="1"></div>
+<div class="vlist" id="vlist"></div>
+<p class="how">Midfield = exactly as many wins as scoring predicts. Every 10 yards toward the orange end zone is half a win more than predicted (usually from close games); toward the blue end zone, half a win fewer. The end zones start at 2.5 wins. Up and down: the dashed line is a league-average team; each sideline is a quarter of a point per play better or worse. Tables of the same numbers are further down this page.</p>
+</div><aside id="tcard" class="card" aria-live="polite"><p class="loading">Loading teams…</p></aside></div>
+<div class="tiles"><a class="tile" href="/odds/"><span class="kick">Matchup</span><b>Pick two teams</b><span>Rating cards, team colors head to head, and 1,000 simulated games.</span></a><a class="tile" href="/coach/"><span class="kick">You're the coach</span><b>Fourth down. Your call.</b><span>Real calls from this season, judged against every similar spot since 2015.</span></a><a class="tile" href="/race/"><span class="kick">Playoff race</span><b>You pick the winners</b><span>Tap who wins each remaining game and watch the playoff odds move.</span></a></div>
+</div></section>
+<h2>Which records are real?</h2>
 <p class="lede">A win-loss record mixes skill with close calls that could have gone either way. Here is every team's record against what its points scored and allowed would predict. ${over.length} team${over.length === 1 ? ' has' : 's have'} won at least 1.5 more games than that, and ${under.length} ${under.length === 1 ? 'has' : 'have'} won at least 1.5 fewer.</p>
 <p class="how">How to read it: bars to the right (orange) mean more wins than the scoring suggests, usually from winning close games. Bars to the left (blue) mean fewer. The record and close-game record (decided by 8 points or less) are next to each bar. Tap a team for its page.</p>
 ${divBars(st.map(t => ({ label: `${t.team} ${rec(t)}`, value: t.over, note: `close ${t.close_w}-${t.close_l}${t.close_t ? `-${t.close_t}` : ''}`, team: t.team,
@@ -43,14 +61,14 @@ ${next.length ? `<h2>This week: who our model favors</h2><p class="dim">Week ${m
 <h2>Explore</h2>
 <div class="grid3">
 <a class="card" href="/odds/" style="text-decoration:none"><h3>Pick two teams</h3><p class="dim">Win chance for any matchup, plus playoff odds from ${d.sim ? fmt(d.sim.sims) : 'thousands of'} simulated seasons.</p></a>
-<a class="card" href="/players/" style="text-decoration:none"><h3>Who's worth the money</h3><p class="dim">Points each quarterback, runner and receiver adds, and what teams pay for it.</p></a>
-<a class="card" href="/myths/" style="text-decoration:none"><h3>Football myths, tested</h3><p class="dim">Fourth downs, clutch teams, cold-weather dome teams, Thursday games, home field.</p></a>
+<a class="card" href="/players/" style="text-decoration:none"><h3>Who adds the most points</h3><p class="dim">Points each quarterback, runner and receiver adds, and which kinds of efficiency carry over.</p></a>
+<a class="card" href="/myths/" style="text-decoration:none"><h3>Football myths, tested</h3><p class="dim">Fourth downs, clutch teams, home field, Thursday games, rest.</p></a>
 <a class="card" href="/tendencies/" style="text-decoration:none"><h3>Team tendencies</h3><p class="dim">Who runs play action, screens and RPOs, and who blitzes.</p></a>
 <a class="card" href="/market/" style="text-decoration:none"><h3>What the betting lines get right</h3><p class="dim">How point spreads and totals did, by situation. No picks.</p></a>
 <a class="card" href="/refs/" style="text-decoration:none"><h3>Referees and flags</h3><p class="dim">Crews call games differently. Here's how, and the flags with the biggest swings.</p></a>
 </div>
 <h2>Every team</h2>
-<div class="teamgrid">${d.teams.list.map(t => `<a href="${hrefTeam(t.team)}">${esc(t.name)}</a>`).join('')}</div>`;
+<div class="teamgrid">${d.teams.list.map(t => `<a href="${hrefTeam(t.team)}">${badge(gdTeam(gd, t.team), 30)}${esc(t.name)}</a>`).join('')}</div>`;
   return { path: '/', title: 'This season', body,
     description: `Every NFL team's ${m.season} record against what its scoring predicts. ${teamName(T, top.team)} lead at ${signed(top.over)} wins, ${teamName(T, bottom.team)} trail at ${signed(bottom.over)}. Updated with ${asOf(m)}.` };
 }
@@ -82,15 +100,19 @@ export function odds(d) {
   const body = `
 <div class="kicker">${m.season} season · ratings use ${asOf(m)}</div>
 <h1>Pick two teams</h1>
-<p class="lede">Choose any matchup and see each side's chance to win, from the same rating model we grade in public on <a href="/scorecard/">our record</a>.</p>
-<div class="card" id="matchup" data-model='${esc(JSON.stringify(d.model))}'>
-<div class="picker"><label>Home <select id="mh">${opts(ranked[0].team)}</select></label><label>Away <select id="ma">${opts(ranked[1].team)}</select></label>
-<span class="seg" role="group" aria-label="Venue"><button type="button" id="venueHome" aria-pressed="true">Home field</button><button type="button" id="venueNeutral" aria-pressed="false">Neutral site</button></span></div>
-<div id="mbars"><div class="matchnum"><span id="mhp">50%</span><span id="map">50%</span></div>
-<div class="probbar"><span id="mhb" style="background:var(--neg);width:50%"></span><span id="mab" style="background:var(--pos);width:50%"></span></div></div>
-<p id="mtext" class="dim"></p>
+<p class="lede">Choose any matchup and see each side's chance to win, from the same rating model we grade in public on <a href="/scorecard/">our record</a>. Then play it out 1,000 times.</p>
+<section class="bleed" id="matchup"><div class="wrap">
+<div class="ctrl"><select id="mh" aria-label="Home team">${opts(ranked[0].team)}</select><span class="dim">hosts</span><select id="ma" aria-label="Away team">${opts(ranked[1].team)}</select>
+<span class="seg" role="group" aria-label="Venue"><button type="button" id="vh" aria-pressed="true">Home field</button><button type="button" id="vn" aria-pressed="false">Neutral site</button></span></div>
+<div class="vs"><div id="cardH" class="card"><p class="loading">Loading…</p></div>
+<div class="vsmid board"><div class="dim sm">Chance to win</div><div class="digits"><span id="ph"></span><span style="color:#5d5326"> · </span><span id="pa"></span></div>
+<div class="dim sm" id="mtxt"></div><button class="btn go" id="sim" type="button" style="margin-top:12px;width:100%">Simulate 1,000 games</button>
+<div id="simout"></div></div>
+<div id="cardA" class="card"></div></div>
+<div class="cmp" id="cmp"></div>
+</div></section>
+<p class="dim">Team ratings are ours, on a 0–99 scale where 75 is league average. Overall is the model's strength rating, which carries some weight from past seasons; offense, defense, passing and running come from this season's play-by-play only.</p>
 <p class="how">Built from two ratings: an Elo rating that moves after every game by how much a team won or lost by, and how many expected points a team adds per play, weighted toward recent games. For two evenly rated teams, the model gives the home team ${prob(homeEven(d.model))}. That's a little more than home teams have actually won lately (see <a href="/myths/#home">home field</a>), and <a href="/scorecard/">our record</a> shows it. ${d.model.coef.rest_diff > 0 ? 'This picker assumes both teams had equal rest. Scheduled games below and in the playoff odds also count rest: a team coming off extra rest gets a small bump.' : 'This picker assumes both teams had equal rest.'}</p>
-</div>
 ${next.length ? `<h2>This week</h2><div class="games">${next.map(g => gameCard(g, T)).join('')}</div>` : ''}
 ${simHtml}
 <h2>Power ratings</h2>
@@ -173,23 +195,12 @@ ${viewData(['Era', 'Team-seasons', '"Closer" carry-over', '"Slow start" carry-ov
 
 export function players(d) {
   const P = d.players, m = d.meta
-  const v = P.qb_value.find(x => x.season === m.last_full_season) || P.qb_value[0];
-  const named = new Set([...v.qbs.slice(0, 3), ...v.qbs.slice(-2)].map(q => q.name));
-  const cheapGood = v.qbs.filter(q => q.cap_pct < 6).sort((a, b) => b.epa - a.epa)[0];
-  const pricey = v.qbs.filter(q => q.cap_pct >= 18).sort((a, b) => b.epa - a.epa);
-  for (const q of [cheapGood, pricey[0]]) if (q) named.add(q.name);
   const lead = (key, n = 12) => (P.leaders[key] || []).slice(0, n);
   const ld = (key, unit) => table(['#', 'Player', 'Team', unit, 'Points added', 'Per play'], lead(key).map((r, i) => [i + 1, esc(r.name), r.team, fmt(r.plays), signed(r.epa, 1), signed(r.per_play, 2)]));
     const body = `
 <div class="kicker">Players</div>
-<h1>Who adds the most points, and who's worth the money</h1>
+<h1>Who adds the most points</h1>
 <p class="lede">Every play changes a team's expected points. Add those changes up by player and you get how much each quarterback, runner and receiver added. It's the most widely used public measure of player value, with big gaps: it doesn't adjust for the supporting cast, and linemen and most defenders get no credit, so we don't rank them.</p>
-<h2>Quarterbacks: points added vs salary, ${v.season}</h2>
-${scatter(v.qbs.map(q => ({ x: q.cap_pct, y: q.epa, label: q.name, show: named.has(q.name), cls: q.cap_pct < 6 ? 'b' : '',
-    tip: `${q.name} (${q.team}): ${signed(q.epa)} points on ${q.dropbacks} dropbacks; contract worth ${q.cap_pct}% of the cap when signed` })),
-    { xLabel: "Average yearly salary when the contract was signed, as a share of that year's cap (%)", yLabel: 'Points added on dropbacks', fmtX: v => `${v}%`, xMin: 0 })}
-<p class="how">Orange dots are quarterbacks paid under 6% of the cap, many of them on rookie contracts. Points are totals, so quarterbacks who played more can add (or lose) more. ${v.qbs.length} quarterbacks with 250+ dropbacks.${cheapGood && pricey[0] ? ` ${esc(cheapGood.name)} added ${signed(cheapGood.epa, 0)} points at ${cheapGood.cap_pct}% of the cap; ${esc(pricey[0].name)}, the top performer paid 18% or more, added ${signed(pricey[0].epa, 0)} at ${pricey[0].cap_pct}%.` : ''}</p>
-${viewData(['Quarterback', 'Team', 'Dropbacks', 'Points added', 'Contract as share of cap at signing'], v.qbs.map(q => [q.name, q.team, q.dropbacks, signed(q.epa), `${q.cap_pct}%`]))}
 <h2>What carries over from one season to the next</h2>
 ${bars(P.repeat.map(r => ({ label: r.label, value: r.r, cls: r.r >= 0.35 ? 'neg' : r.r >= 0.25 ? 'mute' : 'pos', tip: `${r.label}: ${r.r.toFixed(2)} across ${fmt(r.pairs)} player-season pairs` })), { xLabel: "How much a player's efficiency one season predicts the next (correlation)", fmt: v => v.toFixed(2), min: 0, max: 0.7, left: 280 })}
 <p>${(() => { const ok = d.meta.eras.map(e => e.name).filter(n => P.repeat.every(r => (r.by_era.find(b => b.era === n) || {}).pairs >= 40)); const holds = ok.filter(n => { const g = k => P.repeat.find(r => r.role === k).by_era.find(b => b.era === n).r; return g('QB') > g('REC') && g('REC') > g('RB'); }); return `Quarterbacks' efficiency carries over the most and running backs' the least in ${holds.length === ok.length ? `every period with 40 or more player pairs in each group (${ok.map(n => eraFrom(d, n, P.repeat[0].first_season)).join(', ')})` : `${holds.length} of ${ok.length} periods with 40 or more player pairs in each group`}. In 2020 alone the samples are too small to rank.`; })()} Players who changed teams carry over less: for them it is ${P.repeat.map(r => `${r.r_new_team.toFixed(2)} (${r.role === 'QB' ? 'quarterbacks' : r.role === 'RB' ? 'running backs' : 'pass catchers'})`).join(', ')}.</p>
@@ -202,9 +213,9 @@ ${table(['Age', 'Players', 'Change in carries next season', 'Change in points ad
 <h2>${m.season} leaders so far</h2>
 <div class="grid2"><div><h3>Quarterbacks</h3>${ld(`${m.season}_QB`, 'Dropbacks')}</div><div><h3>Pass catchers</h3>${ld(`${m.season}_REC`, 'Targets')}</div></div>
 <h3>Running backs</h3>${ld(`${m.season}_RB`, 'Carries')}
-<p class="src">Points added = expected points added (EPA) from the nflverse model. Quarterbacks include sacks and scrambles. Contracts: OverTheCap via nflverse.</p>`;
-  return { path: '/players/', title: 'NFL player value: points added and salary', body,
-    description: `Which NFL quarterbacks, receivers and running backs add the most points, and what teams pay for them. ${m.season} leaders updated weekly.` };
+<p class="src">Points added = expected points added (EPA) from the nflverse model. Quarterbacks include sacks and scrambles.</p>`;
+  return { path: '/players/', title: 'NFL player value: points added', body,
+    description: `Which NFL quarterbacks, receivers and running backs add the most points, and which kinds of efficiency carry over. ${m.season} leaders updated weekly.` };
 }
 
 // ------------------------------------------------------------ tendencies
@@ -249,7 +260,7 @@ export function myths(d) {
 <div class="kicker">Myths, tested</div>
 <h1>Football myths, tested era by era</h1>
 <p class="lede">Things every fan has heard, checked against the data, era by era.</p>
-<div class="toc"><a href="#fourth">Going for it on fourth down</a> · <a href="#clutch">Clutch teams</a> · <a href="#home">Home field</a> · <a href="#cold">Dome teams in the cold</a> · <a href="#thursday">Thursday games</a> · <a href="#rest">Rest</a> · <a href="#changed">How the game changed</a></div>
+<div class="toc"><a href="#fourth">Going for it on fourth down</a> · <a href="#clutch">Clutch teams</a> · <a href="#home">Home field</a> · ${c ? '<a href="#cold">Dome teams in the cold</a> · ' : ''}<a href="#thursday">Thursday games</a> · <a href="#rest">Rest</a> · <a href="#changed">How the game changed</a></div>
 
 <h2 id="fourth">"Going for it on fourth down is reckless"</h2>
 <p class="verdict">Not on fourth and short near midfield: in every era, teams that went for it gained more expected points than teams that kicked.</p>
@@ -266,13 +277,13 @@ ${bars(fd.flatMap(e => [{ label: `${e.era}: went for it`, value: e.go_epa, cls: 
 ${lines([{ name: 'Home team win rate', cls: 'a', points: hw.filter(r => r.season <= m.last_full_season).map(r => [r.season, +(r.home_win * 100).toFixed(1)]) }], { yLabel: 'Home teams won (%)', eras, fmt: v => `${v}%`, yMin: 45, yMax: 65, ref: 50 })}
 <p>From ${pre[0].season} to 2018, home teams won ${pct(avgOf(pre, 'home_win'), 1)} of games, by ${fmt(avgOf(pre, 'home_margin'), 1)} points on average. From 2019 to ${m.last_full_season}, leaving out 2020, they won ${pct(avgOf(post, 'home_win'), 1)}, by ${fmt(avgOf(post, 'home_margin'), 1)} points. The drop showed up in 2019 (${pct(t19.home_win, 1)}), a season before fans left, so empty stadiums in 2020 (${pct(t20.home_win, 1)}) don't look like the whole story, though one season is a small sample.</p>
 
-<h2 id="cold">"Dome teams can't win in the cold"</h2>
-<p class="verdict">No steady pattern. The estimate changed sign between eras, with wide uncertainty.</p>
-<p>Outdoor games at 35°F or colder, ${c.from} to ${c.to}. A visitor counts as a dome team if most of its home games that season were under a roof. We compare how much the home team won by, beyond the point spread, against dome visitors and against everyone else (a negative difference means dome visitors did better than the line expected).</p>
+${c ? `<h2 id="cold">"Dome teams can't win in the cold"</h2>
+<p class="verdict">${(() => { const e = c.by_era, noise = Math.abs(c.gap_vs_spread) < 2 * c.gap_se; if (e.length >= 2 && e.some(x => x.gap_vs_spread > 0) && e.some(x => x.gap_vs_spread < 0) && e.every(x => x.gap_se && x.gap_se > 1.5) && noise) return 'No steady pattern. The estimate changed sign between eras, with wide uncertainty.'; if (noise) return 'No clear effect: the difference is within what chance alone produces.'; return `Across all seasons, dome visitors did ${c.gap_vs_spread > 0 ? 'worse' : 'better'} than the line expected, by ${fmt(Math.abs(c.gap_vs_spread), 1)} points.`; })()}</p>
+<p>Outdoor games where the area temperature at kickoff was 35°F or colder, ${c.from} to ${c.to}. A visitor counts as a dome team if most of its home games that season were under a roof. We compare how much the home team won by, beyond the point spread, against dome visitors and against everyone else (a negative difference means dome visitors did better than the line expected).</p>
 ${table(['Era', 'Games vs dome visitors', 'Home team beat the spread by (dome visitors)', '(other visitors)', 'Difference'], [...c.by_era.map(e => [esc(e.era), e.dome_visitors.games, signed(e.dome_visitors.home_vs_spread), signed(e.other_visitors.home_vs_spread), signed(e.gap_vs_spread)]), ['All', c.dome_visitors.games, signed(c.dome_visitors.home_vs_spread), signed(c.other_visitors.home_vs_spread), signed(c.gap_vs_spread)]])}
-<p>Across all seasons the difference is ${signed(c.gap_vs_spread)} points, give or take about ${fmt(2 * c.gap_se, 1)}, so we can't tell it from zero. With only a few dozen games per era, none of these is precise.</p>
+<p>Across all seasons the difference is ${signed(c.gap_vs_spread)} points, give or take about ${fmt(2 * c.gap_se, 1)}${Math.abs(c.gap_vs_spread) < 2 * c.gap_se ? ", so we can't tell it from zero" : ', more than chance alone usually produces'}.${c.by_era.every(e => e.dome_visitors.games < 100) ? ' With only a few dozen games per era, none of these is precise.' : ''}</p>
 
-<h2 id="thursday">"The home team wins on Thursday"</h2>
+` : ''}<h2 id="thursday">"The home team wins on Thursday"</h2>
 <p class="verdict">A bit more often, but not clearly more than chance.</p>
 <p>Leaving out the season opener and Thanksgiving, home teams won ${pct(th.thursday.home_win, 1)} of ${th.thursday.games} Thursday games since ${th.from}, against ${pct(th.other.home_win, 1)} on other days. ${th.by_era.map(e => `${esc(eraFrom(d, e.era, th.from))}: ${pct(e.thursday.home_win, 1)} vs ${pct(e.other.home_win, 1)}`).join('; ')}. With ${th.thursday.games} Thursday games, the range chance alone could produce is about ±${fmt(200 * Math.sqrt(th.thursday.home_win * (1 - th.thursday.home_win) / th.thursday.games + th.other.home_win * (1 - th.other.home_win) / th.other.games), 1)} points, wider than the gap.</p>
 
@@ -291,7 +302,7 @@ ${table(['Era', 'Home team had 4+ more days', 'Equal rest', 'Home team had 4+ fe
 <div><h3>Passing on early downs</h3>${lines([{ name: 'Pass rate', cls: 'a', points: seasons.filter(r => r.season <= m.last_full_season).map(r => [r.season, +(r.neutral_pass * 100).toFixed(1)]) }], { yLabel: 'Pass rate, 1st and 2nd down, game in doubt (%)', eras, fmt: v => `${v}%`, width: 520, height: 260 })}</div>
 </div>
 ${viewData(['Season', 'Home win rate', '4th and short: went for it', '50+ yd FG tries', '50+ yd make rate', 'Touchback rate', 'Early-down pass rate', 'Two-point tries'], tr.map(r => [r.season, r.home_win != null ? pct(r.home_win, 1) : '', pct(r.go_short_mid), r.fg50_att, pct(r.fg50_make), pct(r.ko_touchback), pct(r.neutral_pass), r.two_pt]))}
-<p class="src">Regular season only. Source: nflverse play-by-play and schedules. Weather from the schedule file.</p>`;
+<p class="src">Regular season only. Source: nflverse play-by-play and schedules. Kickoff weather: Open-Meteo (ERA5), for the stadium's area at the kickoff hour, not a reading on the field.</p>`;
   return { path: '/myths/', title: 'Football myths, tested with data', body,
     description: 'Fourth downs, clutch teams, home field, dome teams in the cold, Thursday games: NFL myths checked against every play since 1999.' };
 }
@@ -300,15 +311,15 @@ ${viewData(['Season', 'Home win rate', '4th and short: went for it', '50+ yd FG 
 
 export function market(d) {
   const K = d.market;
-  const rows = K.situations;
+  const rows = K.situations.filter(r => r.games >= 30);
   const body = `
 <div class="kicker">Betting lines</div>
 <h1>What the betting lines get right</h1>
 <p class="lede">Closing point spreads and over/under totals for ${fmt(K.games)} regular-season games, ${K.from} to ${K.to}. A line is "right" on average when each side wins about half the time. This is a scorecard of the lines, not advice: we don't make picks.</p>
 ${bars(rows.map(r => ({ label: r.situation, value: r.share * 100, cls: 'neg', tip: `${r.situation}: ${pct(r.share, 1)} of ${fmt(r.games)} games (likely range ${pct(r.lo, 1)} to ${pct(r.hi, 1)})` })),
     { xLabel: 'Share of games (%). 50% means the line was even', fmt: v => `${v.toFixed(1)}%`, min: 40, max: 60, left: 300 })}
-<p class="how">How to read it: 50% means the line split the outcomes evenly. Hover for the range chance alone could produce, widened because we test eight situations at once. ${K.situations.filter(r => r.lo > 0.5 || r.hi < 0.5).length ? `Only ${K.situations.filter(r => r.lo > 0.5 || r.hi < 0.5).map(r => esc(r.situation.toLowerCase())).join(' and ')} landed outside that range, across all seasons.` : 'None landed outside that range.'} A bettor needs to win about 52.4% at standard prices just to break even, before any of that. Pushes (exactly on the line) are left out.</p>
-<p class="dim sm">Weather: wind and temperature are missing for ${pct(K.weather_missing_since_2020)} of outdoor games since 2020, so the weather rows lean on older seasons${K.weather_missing_by_season && K.weather_missing_by_season[String(d.meta.season)] ? ` (${d.meta.season}: ${K.weather_missing_by_season[String(d.meta.season)][0]} of ${K.weather_missing_by_season[String(d.meta.season)][1]} missing)` : ''}. Eras with fewer than 30 games are left out of the table.</p>
+<p class="how">How to read it: 50% means the line split the outcomes evenly. Hover for the range chance alone could produce, widened because we test eight situations at once. ${rows.filter(r => r.lo > 0.5 || r.hi < 0.5).length ? `Only ${rows.filter(r => r.lo > 0.5 || r.hi < 0.5).map(r => esc(r.situation.toLowerCase())).join(' and ')} landed outside that range, across all seasons.` : 'None landed outside that range.'} A bettor needs to win about 52.4% at standard prices just to break even, before any of that. Pushes (exactly on the line) are left out.</p>
+<p class="dim sm">Weather is the hourly reading at kickoff for the stadium's area (Open-Meteo, ERA5 reanalysis), not a measurement on the field; games under a roof are left out of the weather rows.${K.weather_missing_since_2020 > 0.02 ? ` Weather is missing for ${pct(K.weather_missing_since_2020)} of outdoor games since 2020.` : ''} Eras with fewer than 30 games are left out of the table.</p>
 ${viewData(['Situation', 'Era', 'Games', 'Share', 'Likely range'], rows.flatMap(r => [[r.situation, 'All', r.games, pct(r.share, 1), `${pct(r.lo, 1)} to ${pct(r.hi, 1)}`], ...r.by_era.map(e => [r.situation, e.era, e.games, pct(e.share, 1), `${pct(e.lo, 1)} to ${pct(e.hi, 1)}`])]))}
 <h2>Right on average, off in any one game</h2>
 <p>The closing spread misses the final margin by ${fmt(K.spread_miss, 1)} points on average, and the total misses the combined score by ${fmt(K.total_miss, 1)}. ${pct(K.margin_3)} of games end with a 3-point margin and ${pct(K.margin_7)} with 7, which is why those numbers matter so much in spreads.</p>
@@ -332,7 +343,7 @@ export function refs(d) {
 <p class="lede">Each of the league's ${t.flags.crews} crews works about 16 games a season. In ${seasonKey}, crews ranged from ${fmt(lo.flags, 1)} to ${fmt(hi.flags, 1)} accepted flags a game. We show them as letters, re-assigned each season from fewest to most flags, because the point is the pattern, not the person.</p>
 ${bars(crews.map(c => ({ label: `Crew ${c.crew}`, value: c.flags, cls: 'neg', tip: `Crew ${c.crew}: ${c.flags} flags a game over ${c.games} games; holding ${c.holding}, roughing the passer ${c.roughing_passer}` })), { xLabel: `Accepted flags per game, ${seasonKey}`, fmt: v => v.toFixed(1), left: 90, rowH: 22 })}
 <h2>What's real and what's noise</h2>
-<p class="how">Crews are grouped by the named referee, which the schedule file lists (the rest of a crew can change). We shuffled the referee names across games ${fmt(1000)} times and checked how often chance alone spreads crews out as much as the real ones (${R.window[0]} to ${R.window[1]}). A small share means the differences are real.</p>
+<p class="how">Crews are grouped by the referee named in the NFL's official game reports (via nflverse; the rest of a crew can change). We shuffled the referee names across games ${fmt(1000)} times and checked how often chance alone spreads crews out as much as the real ones (${R.window[0]} to ${R.window[1]}). A small share means the differences are real.</p>
 ${table(['What we checked', 'Real spread between crews', 'Spread by chance', 'Chance alone gets there'], [
     ['Holding flags per game', t.hold.spread.toFixed(2), t.hold.chance_spread.toFixed(2), pval(t.hold.p)],
     ['Roughing the passer per game', t.rtp.spread.toFixed(2), t.rtp.chance_spread.toFixed(2), pval(t.rtp.p)],
@@ -352,7 +363,7 @@ ${table(['Game', 'When', 'Flag on', 'Penalty', 'Change in home team\'s chance to
 
 // ------------------------------------------------------------------ team
 
-export function team(d, code) {
+export function team(d, code, gd) {
   const T = teamIndex(d), t = T[code], m = d.meta;
   const s = d.teams.standings.find(x => x.team === code);
   const gs = d.games.filter(g => g.type === 'REG' && (g.home === code || g.away === code));
@@ -369,8 +380,10 @@ export function team(d, code) {
   });
   const over = s ? s.over : 0;
   const body = `
-<div class="kicker">${m.season} season · ${asOf(m)}</div>
-<h1>${esc(t.name)}</h1>
+${(() => { const g = gdTeam(gd, code); return `<section class="bleed teamtop"${g && g.c1 ? ` style="background:linear-gradient(100deg,color-mix(in srgb,${esc(g.c1)} 75%,#050806),color-mix(in srgb,${esc(g.c1)} 35%,#050806) 70%);border-bottom:5px solid ${esc(g.c2)}"` : ''}><div class="wrap">
+<div class="kicker" style="color:#fff">${m.season} season · ${asOf(m)}</div>
+<div class="teamhead">${badge(g)}<h1>${esc(t.name)}</h1></div>${g ? `<p style="color:rgba(255,255,255,.9)">Our ratings: overall <b>${g.ovr}</b> · offense ${g.off} · defense ${g.def}. <a href="/odds/?h=${code}" style="color:#fff">Put them in a matchup →</a></p>` : ''}
+</div></section>`; })()}
 ${s ? `<p class="lede">${rec(s)}. Their points (${s.pf} scored, ${s.pa} allowed) predict about ${fmt(s.expected_wins, 1)} wins, so they have ${Math.abs(over) < 0.5 ? 'won about as many as their scoring suggests' : `won ${fmt(Math.abs(over), 1)} ${over > 0 ? 'more' : 'fewer'} than their scoring suggests`}. In one-score games they are ${s.close_w}-${s.close_l}${s.close_t ? `-${s.close_t}` : ''}.</p>` : ''}
 <div class="grid3">
 <div class="card"><div class="stat ${over >= 0 ? 'pos' : 'neg'}">${s ? signed(over) : ''}</div><p>Wins above or below what scoring predicts</p></div>
@@ -395,7 +408,7 @@ export function about(d) {
 <h1>How this site works</h1>
 <p class="lede">${SITE.name} checks football's favorite stories against the data: which records are real, which stats repeat, who adds the most value, and how good a simple model can be. It runs by itself: a few times a day in season it downloads the latest data, recomputes everything, checks it, and only then publishes.</p>
 <h2>Data</h2>
-<p>Play-by-play (${d.coverage ? `${fmt(d.coverage.with_pbp)} of ${fmt(d.coverage.finals)} finished games since ${m.first_season}; the rest have scores only` : `since ${m.first_season}`}), schedules, scores, referee assignments, betting lines and player IDs come from <a href="https://github.com/nflverse/nflverse-data">nflverse</a> (CC BY 4.0). Play-type charting (play action, screens, RPOs, motion, blitzes) is from FTN Data via nflverse (CC BY-SA 4.0); the tendency numbers we publish from it are shared under the same license. Contracts are from OverTheCap via nflverse. Expected points (EPA) and in-game win probability are the nflverse models. We are not affiliated with the NFL or any team, and we don't use logos.</p>
+<p>Play-by-play (${d.coverage ? `${fmt(d.coverage.with_pbp)} of ${fmt(d.coverage.finals)} finished games since ${m.first_season}; the rest have scores only` : `since ${m.first_season}`}), schedules, scores, betting lines and player IDs come from <a href="https://github.com/nflverse/nflverse-data">nflverse</a> (CC BY 4.0). Play-type charting (play action, screens, RPOs, motion, blitzes) is from FTN Data via nflverse (CC BY-SA 4.0); the tendency numbers we publish from it are shared under the same license. Referee assignments are from the NFL's official game reports, via nflverse. Kickoff weather is the hourly reading for each stadium's area from <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0, ERA5 reanalysis), not a measurement on the field. Expected points (EPA) and in-game win probability are the nflverse models. We are not affiliated with the NFL or any team.${LOGOS ? ' Team logos are loaded from ESPN\'s public image server and belong to their owners; we show them only to identify teams.' : ''}</p>
 <h2>Eras</h2>
 <p>Most tests on this site are checked era by era, because rules and the game changed (where an era is too small or a test is pooled, the page says so):</p>
 ${table(['Era', 'Seasons', 'What changed'], m.eras.map(e => [esc(e.name), (e.from === Math.min(e.to, m.season) ? `${e.from}` : `${e.from} to ${Math.min(e.to, m.season)}`), esc(e.note)]))}
@@ -409,8 +422,35 @@ ${table(['Era', 'Seasons', 'What changed'], m.eras.map(e => [esc(e.name), (e.fro
   return { path: '/about/', title: 'How it works', body, description: `How ${SITE.name} gets its NFL data, what it tests, and the checks that run before every update.` };
 }
 
-export function allPages(d) {
-  const out = [home(d), odds(d), scorecard(d), lucky(d), players(d), tendencies(d), myths(d), market(d), refs(d), about(d)].filter(Boolean);
-  for (const t of d.teams.list) out.push(team(d, t.team));
+export function coach(d, gd) {
+  const m = d.meta, n = gd && gd.coach ? gd.coach.length : 0;
+  const body = `
+<div class="kicker">You're the coach · ${m.season} season</div>
+<h1>Fourth down. Your call.</h1>
+<p class="lede">Real fourth downs from this season, with what the coach could see: score, clock, timeouts, the drive, the kicker. Make the call, then see how each option has gone in similar spots since ${gd ? gd.coach_from : 2015}.</p>
+${n ? `<div class="coach"><div class="card" id="sit"><p class="loading">Loading situations…</p></div><div class="card" id="res"><h3>Make your call</h3><p class="dim">Results show here.</p></div></div>` : '<p class="dim">No fourth downs to play yet this season.</p>'}
+<p class="how">How it's graded: we find every fourth down since ${gd ? gd.coach_from : 2015} with the same distance, field position within 6 yards, win chance within 12 points, the same score situation, and in the 4th quarter within 3 minutes on the clock, then compare the average change in win chance after each call. When the top two calls are within the range chance could produce, we say it's too close and don't score it. Coaches choose when to go for it, so the "go" numbers include some well-picked spots.</p>
+<p class="src">Win chance, expected points and field goal make chance are the nflverse models. Situations are picked from this season's games: the ones history can grade first, then close calls.</p>`;
+  return { path: '/coach/', title: "You're the coach: NFL fourth downs, your call", body,
+    description: 'Call real NFL fourth downs from this season, then see how going for it, punting and kicking have gone in similar spots since 2015.' };
+}
+
+export function race(d, gd) {
+  const m = d.meta, left = gd ? gd.games.filter(g => g[3] == null).length : 0;
+  const body = `
+<div class="kicker">Playoff race · ${m.season} season</div>
+<h1>You pick the winners</h1>
+<p class="lede">Tap the winner of any remaining game, or leave it to our model. Every tap replays the rest of the season 2,000 times.</p>
+${left ? `<div class="ctrl"><span class="seg" role="group" aria-label="Conference"><button type="button" id="cA" aria-pressed="true">AFC</button><button type="button" id="cN" aria-pressed="false">NFC</button></span><button class="btn" id="reset" type="button">Reset picks</button></div>
+<div class="race"><div id="picks"><p class="loading">Loading games…</p></div><div><div class="scroll"><table><thead><tr><th>Team</th><th>Now</th><th>Projected wins</th><th>Playoffs</th><th>Division</th></tr></thead><tbody id="odds"></tbody></table></div>
+<p class="dim sm">Ties in the standings go to head-to-head, then division record (division titles) or conference record (wild cards), then a coin flip; a wild-card tie of three or more uses head-to-head only when one team beat all the others. The league has more tiebreakers after those. Team strength is held fixed, so very high and very low odds are a little too confident. The odds on <a href="/odds/">Matchup</a> come from ${d.sim ? fmt(d.sim.sims) : 'more'} runs with no picks.</p></div></div>` : '<p class="dim">The regular season is over. Playoff odds come back next season.</p>'}
+<p class="src">Win chances for each game come from our model, which the betting market beats (<a href="/scorecard/">our record</a>). For fun, not betting advice.</p>`;
+  return { path: '/race/', title: 'NFL playoff race: you pick the winners', body,
+    description: `Pick the winner of any remaining ${m.season} NFL game and watch every team's playoff and division chances change.` };
+}
+
+export function allPages(d, gd) {
+  const out = [home(d, gd), odds(d), coach(d, gd), race(d, gd), scorecard(d), lucky(d), players(d), tendencies(d), myths(d), market(d), refs(d), about(d)].filter(Boolean);
+  for (const t of d.teams.list) out.push(team(d, t.team, gd));
   return out;
 }

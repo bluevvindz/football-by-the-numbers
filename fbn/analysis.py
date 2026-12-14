@@ -209,7 +209,7 @@ def myths(con, g: pd.DataFrame, eras: list[dict]) -> dict:
                                    "home_vs_spread": round(float(ov.vs_spread.mean()), 2)},
                 "gap_vs_spread": round(float(dv.vs_spread.mean() - ov.vs_spread.mean()), 2) if len(dv) else None,
                 "gap_se": round(se, 2) if se else None}
-    out["cold"] = {"from": int(cold.season.min()), "to": int(cold.season.max()), **grp(cold),
+    out["cold"] = None if not cold.away_dome.any() else {"from": int(cold.season.min()), "to": int(cold.season.max()), **grp(cold),
                    "by_era": [{"era": e["name"], **grp(cold[(cold.season >= e["from"]) & (cold.season <= e["to"])])}
                               for e in eras if ((cold.season >= e["from"]) & (cold.season <= e["to"]) & cold.away_dome).sum() >= 15]}
     # Thursday games: home edge vs other days (from 2012, when Thursday games became weekly)

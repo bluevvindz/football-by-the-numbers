@@ -15,7 +15,8 @@ from fbn.core import public_dir, utcnow
 
 ATTRIBUTION = ("Play-by-play, schedules, scores and player IDs: nflverse (CC BY 4.0). "
                "Play types (play action, screens, RPOs, motion, blitzes): FTN Data via nflverse (CC BY-SA 4.0). "
-               "Contracts: OverTheCap via nflverse. Not affiliated with the NFL or any team.")
+               "Referee assignments: NFL game reports via nflverse. "
+               "Kickoff weather: Open-Meteo.com (CC BY 4.0). Not affiliated with the NFL or any team.")
 ET = ZoneInfo("America/New_York")
 
 
@@ -113,10 +114,12 @@ def export(res: dict) -> dict:
             gm["p_home"], gm["p_logged"] = rec["p_home"], True
     res["meta"]["attribution"] = ATTRIBUTION
     wp = res.pop("wp")
+    gd = res.pop("gameday")
     _write("site.json", {k: v for k, v in res.items()})
     _write("wp.json", wp)
+    _write("gameday.json", gd)
     _commit()
-    return {"files": ["site.json", "wp.json", "predictions.json"], "games_logged": res["live"]["games"]}
+    return {"files": ["site.json", "wp.json", "gameday.json", "predictions.json"], "games_logged": res["live"]["games"]}
 
 
 def write_status(report: dict) -> None:
