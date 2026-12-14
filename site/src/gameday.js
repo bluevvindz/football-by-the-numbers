@@ -97,7 +97,7 @@ let sel = T[fav] ? fav : D.teams.slice().sort((a, b) => b.over - a.over)[0].team
 function attr(label, v) { return `<div class="attr"><span>${label}</span><span class="v">${v}</span><span class="bar"><i style="width:${(v - 40) / 59 * 100}%;background:var(--accent)"></i></span></div>`; }
 function cardHTML(t, w) {
   if (w != null && w < maxWk) { const s = standingsThrough(w)[t.team]; t = { ...t, w: s.w, l: s.l, tie: s.t, over: s.over, xw: s.xw, cw: s.cw ?? t.cw, cl: s.cl ?? t.cl, partial: w }; }
-  const lk = t.over >= 1 ? '<span class="tag lk">Winning more than scoring predicts</span>' : t.over <= -1 ? '<span class="tag ul">Winning less than scoring predicts</span>' : '<span class="tag">Record matches scoring</span>';
+  const lk = t.over >= .75 ? '<span class="tag lk">Winning more than scoring predicts</span>' : t.over <= -.75 ? '<span class="tag ul">Winning less than scoring predicts</span>' : '<span class="tag">Record matches scoring</span>';
   return `<div class="chead"><div>${badge(t)}<div class="tname" style="margin-top:8px">${esc(t.name)}</div><div class="rec">${t.w}-${t.l}${t.tie ? '-' + t.tie : ''}${t.partial ? ` through Week ${t.partial}` : ''} · ${esc(t.division)}</div></div><div class="ovr">${t.ovr}<small>Overall</small></div></div>
   <div class="attrs">${attr('Offense', t.off)}${attr('Defense', t.def)}${attr('Passing', t.pass)}${attr('Running', t.run)}${attr('Pass defense', t.pdef)}${attr('Run defense', t.rdef)}</div>
   <p style="margin:0 0 8px;font-weight:700">${esc(verdict(t.over, netAt(t.team, t.partial ?? 99))[0])}</p><div class="tags">${lk}${t.partial ? '' : `<span class="tag">One-score games ${t.cw}-${t.cl}</span>`}<span class="tag">Scoring predicts ${t.xw.toFixed(1)} wins</span></div>`;
@@ -155,7 +155,7 @@ function probit(p) { let lo = -6, hi = 6; for (let i = 0; i < 60; i++) { const m
 function erf(x) { const t = 1 / (1 + .3275911 * Math.abs(x)), y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - .284496736) * t + .254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; }
 if (mEl) $('#sim').onclick = () => {
   const h = T[$('#mh').value], a = T[$('#ma').value], p = prob(h.team, a.team);
-  const gH = h.w + h.l + h.tie, gA = a.w + a.l + a.tie, mu = 13.5 * probit(p), tot = (h.pf / gH + a.pa / gA + a.pf / gA + h.pa / gH) / 2;
+  const gH = h.w + h.l + h.tie || 1, gA = a.w + a.l + a.tie || 1, mu = 13.5 * probit(p), tot = h.w + h.l + h.tie && a.w + a.l + a.tie ? (h.pf / gH + a.pa / gA + a.pf / gA + h.pa / gH) / 2 : 44;
   const bins = Array(29).fill(0); let hw = 0; const finals = {};
   for (let i = 0; i < 1000; i++) {
     let m = Math.round(mu + 13.5 * randn()); if (m === 0) { i--; continue; }   // NFL ties are rare: redraw
@@ -199,15 +199,15 @@ function drawSit() {
   </div>
   <div class="facts">
     <div><span>This drive</span><b>${s.drive_plays} plays, ${s.drive_yards} yards</b></div>
-    <div><span>Field goal try</span><b>${s.fg_dist} yards${s.fg_prob != null ? `, about ${pct(s.fg_prob)} to make` : ''}</b></div>
+    <div><span>Field goal try</span><b>${s.fg_dist} yards${s.hist.fg && s.hist.fg.made != null ? `, made ${pct(s.hist.fg.made)} of the time in similar spots` : s.fg_dist > 60 ? ', longer than almost any kick ever made' : ''}</b></div>
     <div><span>Kicker, ${D.meta.season} so far (includes later games)</span><b>${s.kicker ? `${esc(s.kicker)} ${s.k_made} of ${s.k_att}${s.k_long ? `, long ${s.k_long}` : ''}` : 'No field goal tries yet'}</b></div>
     <div><span>Going for it here</span><b>${goConv ? `converted ${goConv} in similar spots` : 'rarely tried'}</b></div>
     <div><span>${esc(o.team)} offense vs ${esc(df.team)} defense (${D.meta.season} ratings)</span><b>${o.off} vs ${df.def}</b></div>
     <div><span>Stadium</span><b>${s.kind ? (s.kind === 'outdoor' ? 'Outdoors' : s.kind === 'dome' ? 'Dome' : 'Retractable roof') + (s.stadium ? `, ${esc(s.stadium)}` : '') : 'Neutral site'}</b></div>
   </div>
   <div class="choices">${Object.keys(name).filter(k => s.hist[k]).map(k => `<button class="btn" type="button" data-c="${k}">${name[k]}</button>`).join('')}</div>
-  <p class="dim sm">Situation ${si + 1} of ${D.coach.length}${done ? ` · you've matched the historically better call ${mine} of ${done} times` : ''}. Field goal make chance and win chance are the nflverse models; ratings are ours.</p>`;
-  $('#res').innerHTML = '<h3>Make your call</h3><p class="dim">How the same call has gone in similar spots (same distance, field position within 6 yards, win chance within 12 points, the same score situation, and in the 4th quarter within 3 minutes on the clock) shows here.</p>';
+  <p class="dim sm">Situation ${si + 1} of ${D.coach.length}${done ? ` · you've matched the historically better call ${mine} of ${done} times` : ''}. Win chance is the nflverse model; ratings are ours.</p>`;
+  $('#res').innerHTML = '<h3>Make your call</h3><p class="dim">How the same call has gone in similar spots (same yards to go, within a yard beyond 2 yards; field position within 6 yards, win chance within 12 points, the same score situation, and in the 4th quarter within 3 minutes on the clock) shows here.</p>';
   document.querySelectorAll('#sit [data-c]').forEach(b => b.onclick = () => call(b.dataset.c));
 }
 function call(c) {
@@ -221,14 +221,14 @@ function call(c) {
   const close = tooClose;
   $('#res').innerHTML = `<h3>${close ? 'Too close to grade: history can\'t separate these calls (not scored).' : c === s.best ? 'History agrees with you.' : `History leans ${name[s.best].toLowerCase()}.`}</h3>
   <p class="dim sm">Average change in win chance after each call, in similar spots since ${D.coach_from} (${keys.map(k => `${name[k].toLowerCase()}: ${H[k].n} plays`).join(', ')}).</p>
-  <div class="out">${rows}</div><p class="sm" style="margin-top:10px">${extra}The real coach chose to <b>${name[s.called].toLowerCase()}</b>: ${esc(s.desc.replace(/^\(\d+:\d+\)\s*/, ''))} Win chance ${s.result_wpa >= 0 ? 'rose' : 'fell'} ${Math.abs(s.result_wpa * 100).toFixed(0)} points.</p>
+  <div class="out">${rows}</div><p class="sm" style="margin-top:10px">${extra}The real coach chose to <b>${name[s.called].toLowerCase()}</b>: ${esc(s.desc.replace(/^\(\d+:\d+\)\s*/, ''))} Win chance ${Math.abs(s.result_wpa) < .005 ? 'barely changed.' : `${s.result_wpa >= 0 ? 'rose' : 'fell'} ${Math.abs(s.result_wpa * 100).toFixed(1)} points.`}</p>
   <p class="dim sm">Coaches choose when to go, so the "go" numbers include some well-picked spots. Small differences are close calls.</p>
   <button class="btn go" type="button" id="next">Next situation →</button>`;
   $('#next').onclick = () => { si = (si + 1) % D.coach.length; drawSit(); };
   document.querySelectorAll('#sit [data-c]').forEach(b => { b.disabled = true; b.style.opacity = b.dataset.c === c ? 1 : .45; });
   drawSit2();
 }
-function drawSit2() { const p = $('#sit > p.dim.sm'); if (p) p.textContent = `Situation ${si + 1} of ${D.coach.length} · you've matched the historically better call ${mine} of ${done} times. Field goal make chance and win chance are the nflverse models; ratings are ours.`; }
+function drawSit2() { const p = $('#sit > p.dim.sm'); if (p) p.textContent = `Situation ${si + 1} of ${D.coach.length} · you've matched the historically better call ${mine} of ${done} times. Win chance is the nflverse model; ratings are ours.`; }
 
 // ---------- playoff race
 let conf = 'AFC'; const picks = {};

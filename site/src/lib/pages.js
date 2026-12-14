@@ -44,7 +44,7 @@ export function home(d, gd) {
 <div class="vlist" id="vlist"></div>
 <p class="how">Midfield = exactly as many wins as scoring predicts. Every 10 yards toward the orange end zone is half a win more than predicted (usually from close games); toward the blue end zone, half a win fewer. The end zones start at 2.5 wins. Up and down: the dashed line is a league-average team; each sideline is a quarter of a point per play better or worse. Tables of the same numbers are further down this page.</p>
 </div><aside id="tcard" class="card" aria-live="polite"><p class="loading">Loading teams…</p></aside></div>
-<div class="tiles"><a class="tile" href="/odds/"><span class="kick">Matchup</span><b>Pick two teams</b><span>Rating cards, team colors head to head, and 1,000 simulated games.</span></a><a class="tile" href="/coach/"><span class="kick">You're the coach</span><b>Fourth down. Your call.</b><span>Real calls from this season, judged against every similar spot since 2015.</span></a><a class="tile" href="/race/"><span class="kick">Playoff race</span><b>You pick the winners</b><span>Tap who wins each remaining game and watch the playoff odds move.</span></a></div>
+<div class="tiles"><a class="tile" href="/odds/"><span class="kick">Matchup</span><b>Pick two teams</b><span>Rating cards, team colors head to head, and 1,000 simulated games.</span></a><a class="tile" href="/coach/"><span class="kick">You're the coach</span><b>Fourth down. Your call.</b><span>Real calls from this season, judged against every similar spot since 2018.</span></a><a class="tile" href="/race/"><span class="kick">Playoff race</span><b>You pick the winners</b><span>Tap who wins each remaining game and watch the playoff odds move.</span></a></div>
 </div></section>
 <h2>Which records are real?</h2>
 <p class="lede">A win-loss record mixes skill with close calls that could have gone either way. Here is every team's record against what its points scored and allowed would predict. ${over.length} team${over.length === 1 ? ' has' : 's have'} won at least 1.5 more games than that, and ${under.length} ${under.length === 1 ? 'has' : 'have'} won at least 1.5 fewer.</p>
@@ -111,7 +111,7 @@ export function odds(d) {
 <div id="cardA" class="card"></div></div>
 <div class="cmp" id="cmp"></div>
 </div></section>
-<p class="dim">Team ratings are ours, on a 0–99 scale where 75 is league average. Overall is the model's strength rating, which carries some weight from past seasons; offense, defense, passing and running come from this season's play-by-play only.</p>
+<p class="dim">Team ratings are ours, on a scale where 75 is league average and 99 is the ceiling (most teams land between 60 and 95). Overall is the model's strength rating, which carries some weight from past seasons; offense, defense, passing and running come from this season's play-by-play only.</p>
 <p class="how">Built from two ratings: an Elo rating that moves after every game by how much a team won or lost by, and how many expected points a team adds per play, weighted toward recent games. For two evenly rated teams, the model gives the home team ${prob(homeEven(d.model))}. That's a little more than home teams have actually won lately (see <a href="/myths/#home">home field</a>), and <a href="/scorecard/">our record</a> shows it. ${d.model.coef.rest_diff > 0 ? 'This picker assumes both teams had equal rest. Scheduled games below and in the playoff odds also count rest: a team coming off extra rest gets a small bump.' : 'This picker assumes both teams had equal rest.'}</p>
 ${next.length ? `<h2>This week</h2><div class="games">${next.map(g => gameCard(g, T)).join('')}</div>` : ''}
 ${simHtml}
@@ -427,12 +427,12 @@ export function coach(d, gd) {
   const body = `
 <div class="kicker">You're the coach · ${m.season} season</div>
 <h1>Fourth down. Your call.</h1>
-<p class="lede">Real fourth downs from this season, with what the coach could see: score, clock, timeouts, the drive, the kicker. Make the call, then see how each option has gone in similar spots since ${gd ? gd.coach_from : 2015}.</p>
+<p class="lede">Real fourth downs from this season, with what the coach could see: score, clock, timeouts, the drive, the kicker. Make the call, then see how each option has gone in similar spots since ${gd ? gd.coach_from : 2018}.</p>
 ${n ? `<div class="coach"><div class="card" id="sit"><p class="loading">Loading situations…</p></div><div class="card" id="res"><h3>Make your call</h3><p class="dim">Results show here.</p></div></div>` : '<p class="dim">No fourth downs to play yet this season.</p>'}
-<p class="how">How it's graded: we find every fourth down since ${gd ? gd.coach_from : 2015} with the same distance, field position within 6 yards, win chance within 12 points, the same score situation, and in the 4th quarter within 3 minutes on the clock, then compare the average change in win chance after each call. When the top two calls are within the range chance could produce, we say it's too close and don't score it. Coaches choose when to go for it, so the "go" numbers include some well-picked spots.</p>
-<p class="src">Win chance, expected points and field goal make chance are the nflverse models. Situations are picked from this season's games: the ones history can grade first, then close calls.</p>`;
+<p class="how">How it's graded: we find every fourth down since ${gd ? gd.coach_from : 2018} with the same yards to go (within a yard beyond 2 yards), field position within 6 yards, win chance within 12 points, the same score situation, and in the 4th quarter within 3 minutes on the clock, then compare the average change in win chance after each call. When the top two calls are within the range chance could produce, we say it's too close and don't score it. Coaches choose when to go for it, so the "go" numbers include some well-picked spots. We start in ${gd ? gd.coach_from : 2018} because teams began going for it far more often around then, so older seasons describe a different kind of decision.</p>
+<p class="src">Win chance and expected points are the nflverse models; field goal rates are what kickers actually made in similar spots. Situations are picked from this season's games: the ones history can grade first, then close calls.</p>`;
   return { path: '/coach/', title: "You're the coach: NFL fourth downs, your call", body,
-    description: 'Call real NFL fourth downs from this season, then see how going for it, punting and kicking have gone in similar spots since 2015.' };
+    description: 'Call real NFL fourth downs from this season, then see how going for it, punting and kicking have gone in similar spots since 2018.' };
 }
 
 export function race(d, gd) {

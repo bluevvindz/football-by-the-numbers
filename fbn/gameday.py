@@ -13,7 +13,7 @@ import pandas as pd
 
 from fbn import load, venues
 
-HIST_FROM = 2015        # "You're the coach" compares against every similar fourth down since this season
+HIST_FROM = 2018        # "You're the coach" compares against every similar fourth down since this season
 MAX_COACH = 15
 
 
@@ -149,7 +149,7 @@ def coach(con, season: int, games: list, kinds: dict | None = None) -> list:
         k = kick[kick.posteam == s["off"]].sort_values("att", ascending=False)
         k = k.iloc[0] if len(k) else None
         s.update({"score_off": int(r.ps), "score_def": int(r.ds), "to_off": int(r.pto), "to_def": int(r.dto), "fg_dist": s["yl"] + 18,
-                  "fg_prob": None if pd.isna(r.fg_prob) else round(float(r.fg_prob), 3), "drive_plays": int(dr[0]), "drive_yards": int(dr[1] or 0),
+                  "drive_plays": int(dr[0]), "drive_yards": int(dr[1] or 0),
                   "drive_start": None if pd.isna(r.dsl) else r.dsl, "rec_off": rec(s["off"], s["week"]), "rec_def": rec(s["def"], s["week"]),
                   "kicker": None if k is None else k.k, "k_made": None if k is None else int(k.made), "k_att": None if k is None else int(k.att),
                   "k_long": None if k is None or pd.isna(k.long) else int(k.long),
