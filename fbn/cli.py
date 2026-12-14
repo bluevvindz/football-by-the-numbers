@@ -14,7 +14,7 @@ import traceback
 
 from fbn.core import Http, SourceResult, State, data_dir, load_sources_config, log, table_root, utcnow
 
-TABLES = ["schedules", "contracts", "players"]
+TABLES = ["schedules", "players", "teams", "officials"]
 
 
 def make_http():
@@ -26,26 +26,33 @@ def raw_missing() -> bool:
 
 
 def ingest(force: bool, offline: bool) -> dict:
-    from fbn.sources import nflverse
+    """Run every enabled source that is due. nflverse first: the weather step places games from its schedule."""
     if offline:   # use the local store as it is: no network
         return {"nflverse": {"status": "skipped_offline"}}
+    from fbn.sources import nflverse, openmeteo
+    mods = {"nflverse": nflverse, "openmeteo": openmeteo}
     cfg, state, results = load_sources_config(), State(), {}
-    c = cfg["nflverse"]
-    since = state.hours_since_success("nflverse")
-    if not force and not raw_missing() and since is not None and since < float(c.get("cadence_hours", 0)):
-        return {"nflverse": {"status": "not_due", "hours_since_success": round(since, 2)}}
-    s = state.source("nflverse")
-    s["last_attempt_at"] = utcnow().isoformat()
-    try:
-        res: SourceResult = nflverse.run(c, make_http(), force=force)
-        s.update({"status": "ok", "last_success_at": utcnow().isoformat(), "rows": res.rows, "consecutive_failures": 0,
-                  "last_error": None, "detail": res.detail, "last_data_date": res.last_data_date})
-        results["nflverse"] = {"status": "ok", "rows": res.rows, "detail": res.detail}
-    except Exception as e:
-        s.update({"status": "failed", "last_error": f"{type(e).__name__}: {e}"[:1000],
-                  "consecutive_failures": int(s.get("consecutive_failures", 0)) + 1})
-        results["nflverse"] = {"status": "failed", "error": s["last_error"], "critical": True}
-        log.error("nflverse: FAILED %s\n%s", e, traceback.format_exc(limit=3))
+    http = make_http()
+    for name, mod in mods.items():
+        c = cfg.get(name) or {}
+        if not c.get("enabled"):
+            continue
+        since = state.hours_since_success(name)
+        if not force and not raw_missing() and since is not None and since < float(c.get("cadence_hours", 0)):
+            results[name] = {"status": "not_due", "hours_since_success": round(since, 2)}
+            continue
+        s = state.source(name)
+        s["last_attempt_at"] = utcnow().isoformat()
+        try:
+            res: SourceResult = mod.run(c, http, force=force)
+            s.update({"status": "ok", "last_success_at": utcnow().isoformat(), "rows": res.rows, "consecutive_failures": 0,
+                      "last_error": None, "detail": res.detail, "last_data_date": res.last_data_date})
+            results[name] = {"status": "ok", "rows": res.rows, "detail": res.detail}
+        except Exception as e:
+            s.update({"status": "failed", "last_error": f"{type(e).__name__}: {e}"[:1000],
+                      "consecutive_failures": int(s.get("consecutive_failures", 0)) + 1})
+            results[name] = {"status": "failed", "error": s["last_error"], "critical": bool(c.get("critical"))}
+            log.error("%s: FAILED %s\n%s", name, e, traceback.format_exc(limit=3))
     state.save()
     return results
 
@@ -81,7 +88,9 @@ def cmd_run(args) -> int:
     problems: list[str] = []
     result = None
     # a source that failed this run blocks publishing, even if an older copy of its data is on disk
-    problems += [f"ingest: {n} failed: {r.get('error')}" for n, r in report["ingest"].items() if r.get("status") == "failed"]
+    # a critical source that failed this run blocks publishing, even if an older copy of its data is on disk;
+    # a non-critical one (weather) keeps its last data and the run is marked degraded
+    problems += [f"ingest: {n} failed: {r.get('error')}" for n, r in report["ingest"].items() if r.get("status") == "failed" and r.get("critical")]
     try:
         report["load"] = row_counts()
         report["completeness"] = completeness.check(report["load"])
@@ -108,7 +117,8 @@ def cmd_run(args) -> int:
             report["published"] = True
     report["stale"] = stale_sources()
     failed = [n for n, r in report["ingest"].items() if r.get("status") == "failed"]
-    report["status"] = "failed" if report["gate"] == "blocked" or failed else ("degraded" if report["stale"] else "ok")
+    crit = [n for n in failed if report["ingest"][n].get("critical")]
+    report["status"] = "failed" if report["gate"] == "blocked" or crit else ("degraded" if report["stale"] or failed else "ok")
     report["failed_sources"] = failed
     exp.write_status(report)
     (data_dir() / "run_report.json").write_text(json.dumps(report, indent=2, default=str))

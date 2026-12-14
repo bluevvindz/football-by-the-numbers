@@ -1,0 +1,56 @@
+team,from,to,stadium,lat,lon,kind
+ARI,1999,2005,Sun Devil Stadium,33.426,-111.933,outdoor
+ARI,2006,2099,State Farm Stadium,33.528,-112.263,retractable
+ATL,1999,2016,Georgia Dome,33.758,-84.401,dome
+ATL,2017,2099,Mercedes-Benz Stadium,33.755,-84.401,retractable
+BAL,1999,2099,M&T Bank Stadium,39.278,-76.623,outdoor
+BUF,1999,2099,Highmark Stadium,42.774,-78.787,outdoor
+CAR,1999,2099,Bank of America Stadium,35.226,-80.853,outdoor
+CHI,1999,2001,Soldier Field,41.862,-87.617,outdoor
+CHI,2002,2002,Memorial Stadium (Champaign),40.099,-88.236,outdoor
+CHI,2003,2099,Soldier Field,41.862,-87.617,outdoor
+CIN,1999,1999,Cinergy Field,39.095,-84.508,outdoor
+CIN,2000,2099,Paycor Stadium,39.095,-84.516,outdoor
+CLE,1999,2099,Huntington Bank Field,41.506,-81.700,outdoor
+DAL,1999,2008,Texas Stadium,32.840,-96.911,outdoor
+DAL,2009,2099,AT&T Stadium,32.747,-97.093,retractable
+DEN,1999,2099,Empower Field at Mile High,39.744,-105.020,outdoor
+DET,1999,2001,Pontiac Silverdome,42.646,-83.255,dome
+DET,2002,2099,Ford Field,42.340,-83.046,dome
+GB,1999,2099,Lambeau Field,44.501,-88.062,outdoor
+HOU,2002,2099,NRG Stadium,29.685,-95.411,retractable
+IND,1999,2007,RCA Dome,39.763,-86.163,dome
+IND,2008,2099,Lucas Oil Stadium,39.760,-86.164,retractable
+JAX,1999,2099,EverBank Stadium,30.324,-81.637,outdoor
+KC,1999,2099,Arrowhead Stadium,39.049,-94.484,outdoor
+LA,1999,2015,The Dome at America's Center,38.633,-90.188,dome
+LA,2016,2019,Los Angeles Memorial Coliseum,34.014,-118.288,outdoor
+LA,2020,2099,SoFi Stadium,33.953,-118.339,dome
+LAC,1999,2016,Qualcomm Stadium,32.783,-117.120,outdoor
+LAC,2017,2019,Dignity Health Sports Park,33.864,-118.261,outdoor
+LAC,2020,2099,SoFi Stadium,33.953,-118.339,dome
+LV,1999,2019,Oakland Coliseum,37.752,-122.201,outdoor
+LV,2020,2099,Allegiant Stadium,36.091,-115.184,dome
+MIA,1999,2099,Hard Rock Stadium,25.958,-80.239,outdoor
+MIN,1999,2013,Metrodome,44.974,-93.258,dome
+MIN,2014,2015,TCF Bank Stadium,44.977,-93.225,outdoor
+MIN,2016,2099,U.S. Bank Stadium,44.974,-93.258,dome
+NE,1999,2001,Foxboro Stadium,42.091,-71.264,outdoor
+NE,2002,2099,Gillette Stadium,42.091,-71.264,outdoor
+NO,1999,2099,Caesars Superdome,29.951,-90.081,dome
+NYG,1999,2009,Giants Stadium,40.813,-74.074,outdoor
+NYG,2010,2099,MetLife Stadium,40.814,-74.074,outdoor
+NYJ,1999,2009,Giants Stadium,40.813,-74.074,outdoor
+NYJ,2010,2099,MetLife Stadium,40.814,-74.074,outdoor
+PHI,1999,2002,Veterans Stadium,39.906,-75.171,outdoor
+PHI,2003,2099,Lincoln Financial Field,39.901,-75.168,outdoor
+PIT,1999,2000,Three Rivers Stadium,40.447,-80.013,outdoor
+PIT,2001,2099,Acrisure Stadium,40.447,-80.016,outdoor
+SEA,1999,1999,Kingdome,47.595,-122.332,dome
+SEA,2000,2001,Husky Stadium,47.650,-122.302,outdoor
+SEA,2002,2099,Lumen Field,47.595,-122.332,outdoor
+SF,1999,2013,Candlestick Park,37.714,-122.386,outdoor
+SF,2014,2099,Levi's Stadium,37.403,-121.970,outdoor
+TB,1999,2099,Raymond James Stadium,27.976,-82.503,outdoor
+TEN,1999,2099,Nissan Stadium,36.166,-86.771,outdoor
+WAS,1999,2099,Northwest Stadium,38.908,-76.864,outdoor

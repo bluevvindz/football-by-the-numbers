@@ -35,7 +35,12 @@ def build() -> dict:
     d, mdl = M.blend(g, tge)
     tg = A.team_games(con, g)
     ps = A.player_seasons(con)
-    roster, contracts = load.small("players"), load.small("contracts")
+    roster, officials = load.small("players"), load.small("officials")
+    try:
+        weather = load.small("weather")
+    except FileNotFoundError:
+        weather = None
+    gw = A.with_weather(g, weather)
 
     upcoming = d[(d.season == season) & d.result.isna()].sort_values(["week", "gameday", "gametime"])
     next_week = int(upcoming.week.min()) if len(upcoming) else None
@@ -66,11 +71,11 @@ def build() -> dict:
         "luck": A.luck(tg, E, last_full),
         "quarters": A.quarters(con, E, last_full),
         "trends": A.trends(con, g),
-        "myths": A.myths(con, g, E),
-        "players": A.players(ps, roster, contracts, season, last_full, E),
-        "refs": A.refs(con, g, season, last_full),
+        "myths": A.myths(con, gw, E),
+        "players": A.players(ps, roster, season, last_full, E),
+        "refs": A.refs(con, g, officials, season, last_full),
         "tendencies": A.tendencies(con, season),
-        "market": A.market(g, E),
+        "market": A.market(gw, E),
         "wp": A.wp_charts(con, season),
     }
     res["_frame"] = d   # for checks and the live prediction log; not exported

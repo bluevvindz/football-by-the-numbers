@@ -28,10 +28,9 @@ def data_dir() -> Path:
 
 
 # Raw nflverse files are CC BY 4.0 but large (play-by-play is ~20 MB a season), and the schedule file
-# carries betting lines we never publish per game, and contracts come from OverTheCap, whose terms we
-# have not confirmed. So every raw table lives in the private store (an Actions cache) and is simply
+# carries betting lines we never publish per game, and officials carry names we never publish. So every raw table lives in the private store (an Actions cache) and is simply
 # downloaded again if the cache expires. The public data branch carries only derived figures.
-PRIVATE_TABLES: set[str] = {"pbp", "ftn", "schedules", "contracts", "players"}
+PRIVATE_TABLES: set[str] = {"pbp", "ftn", "schedules", "players", "teams", "officials"}
 
 
 def private_dir() -> Path:

@@ -153,6 +153,28 @@ def trends(con, g: pd.DataFrame) -> list[dict]:
 
 # ---------------------------------------------------------------- myths
 
+def dome_team_seasons() -> set:
+    from fbn.venues import stadiums
+    st = stadiums()
+    out = set()
+    d = st[st.kind.isin(["dome", "retractable"])]
+    for team, a, b in zip(d.team, d["from"], d["to"]):
+        for y in range(int(a), int(b) + 1):
+            out.add((team, y))
+    return out
+
+
+def with_weather(g: pd.DataFrame, weather: pd.DataFrame | None) -> pd.DataFrame:
+    """Adds stadium kind (outdoor/dome/retractable) and kickoff temp/wind (Open-Meteo) where we have them."""
+    from fbn.venues import place
+    g = g.merge(place(g)[["game_id", "kind"]], on="game_id", how="left")
+    if weather is not None and len(weather):
+        g = g.merge(weather.rename(columns={"temp_f": "temp", "wind_mph": "wind"})[["game_id", "temp", "wind"]], on="game_id", how="left")
+    else:
+        g["temp"], g["wind"] = np.nan, np.nan
+    return g
+
+
 def myths(con, g: pd.DataFrame, eras: list[dict]) -> dict:
     out = {}
     # 4th and 1-2 between the 40s, game in doubt, first three quarters: go vs kick
@@ -171,10 +193,10 @@ def myths(con, g: pd.DataFrame, eras: list[dict]) -> dict:
     out["fourth_down"] = rows
     reg = g[(g.game_type == "REG") & g.result.notna()].copy()
     # dome teams in the cold (outdoor games at 35F or colder), vs the point spread
-    # a "dome team" is judged season by season: most of its home games that season were under a fixed or closed roof
-    hr = reg[reg.location == "Home"].assign(indoor=lambda z: z.roof.isin(["dome", "closed"]))
-    dome_ts = set(hr.groupby(["home_team", "season"]).indoor.mean().loc[lambda s: s > 0.5].index)
-    cold = reg[(reg.temp <= 35) & (reg.roof == "outdoors") & reg.spread_line.notna()].copy()
+    # a "dome team" plays its home games under a roof that season (a dome or a retractable roof), from our
+    # stadium table; "cold" = an outdoor stadium at 35F or colder at kickoff (Open-Meteo)
+    dome_ts = dome_team_seasons()
+    cold = reg[(reg.temp <= 35) & (reg.kind == "outdoor") & reg.spread_line.notna()].copy()
     cold["away_dome"] = [(a, s_) in dome_ts for a, s_ in zip(cold.away_team, cold.season)]
     cold["vs_spread"] = cold.result - cold.spread_line   # home margin beyond the line
 
@@ -239,7 +261,7 @@ def player_seasons(con) -> pd.DataFrame:
     return q
 
 
-def players(ps: pd.DataFrame, roster: pd.DataFrame, contracts: pd.DataFrame, season: int, last_full: int, eras: list[dict]) -> dict:
+def players(ps: pd.DataFrame, roster: pd.DataFrame, season: int, last_full: int, eras: list[dict]) -> dict:
     mins = {"QB": 200, "RB": 100, "REC": 50}
     labels = {"QB": "Quarterbacks (per dropback)", "RB": "Running backs (per designed run)", "REC": "Pass catchers (per target)"}
     repeat = []
@@ -275,17 +297,6 @@ def players(ps: pd.DataFrame, roster: pd.DataFrame, contracts: pd.DataFrame, sea
             leaders[f"{S}_{role}"] = [{"name": r.name, "team": r.team, "plays": int(r.n), "epa": round(float(r.epa), 1),
                                        "per_play": round(float(r.per_play), 3), **({"pos": r.pos} if role == "REC" and isinstance(r.pos, str) else {})}
                                       for r in x.itertuples()]
-    # QB value per cap dollar, latest full season
-    val = []
-    for S in sorted({last_full, season}):
-        q = ps[(ps.role == "QB") & (ps.season == S) & (ps.n >= (250 if S == last_full else 150))]
-        c = contracts[(contracts.position == "QB") & contracts.gsis_id.isin(q.pid) & (contracts.year_signed <= S)
-                      & (contracts.year_signed + contracts.years > S)].sort_values("year_signed").groupby("gsis_id").tail(1)
-        v = q.merge(c[["gsis_id", "apy", "apy_cap_pct", "year_signed"]], left_on="pid", right_on="gsis_id", how="inner")
-        val.append({"season": int(S), "qbs": [{"name": r.name, "team": r.team, "dropbacks": int(r.n), "epa": round(float(r.epa), 1),
-                                               "cap_pct": round(float(r.apy_cap_pct) * 100, 1)}
-                                              for r in v.sort_values("epa", ascending=False).itertuples()],
-                    "corr": round(float(v.epa.corr(v.apy_cap_pct)), 3) if len(v) > 5 else None})
     # RB workload and efficiency by age (players with 50+ carries)
     born = pd.to_datetime(roster.set_index("gsis_id").birth_date, errors="coerce").dt.year.to_dict()
     r = ps[(ps.role == "RB") & (ps.n >= 50) & (ps.season < season) & (ps.season >= 2006)].copy()
@@ -301,7 +312,7 @@ def players(ps: pd.DataFrame, roster: pd.DataFrame, contracts: pd.DataFrame, sea
         if len(z) >= 20:
             ages.append({"age": a, "players": int(len(z)), "carries_change": round(float((z.n_next - z.n).mean()), 1),
                          "per_carry_change": round(float((z.per_play_next - z.per_play).mean()), 4)})
-    return {"repeat": repeat, "leaders": leaders, "qb_value": val, "rb_age": ages}
+    return {"repeat": repeat, "leaders": leaders, "rb_age": ages}
 
 
 # Combine results are not used: nflverse's combine file comes from Pro Football Reference, whose terms forbid this use.
@@ -309,9 +320,13 @@ def players(ps: pd.DataFrame, roster: pd.DataFrame, contracts: pd.DataFrame, sea
 
 # ------------------------------------------------------------------ refs
 
-def refs(con, g: pd.DataFrame, season: int, last_full: int, iters: int = 1000) -> dict:
-    """Crews call games differently; whether any leans home or away; single flags that swung games.
-    Crews are shown as letters re-assigned every season (A = fewest flags), never by name."""
+def refs(con, g: pd.DataFrame, officials: pd.DataFrame, season: int, last_full: int, iters: int = 1000) -> dict:
+    """Crews call games differently; whether any leans home or away; flagged plays that swung games.
+    A crew is identified by its referee (the head official), from nflverse's officials file, which is taken
+    from the NFL's official game reports. Crews are shown as letters re-assigned every season (A = fewest
+    flags), never by name."""
+    ref = officials[officials.position == "Referee"].drop_duplicates("game_id").set_index("game_id").official_id
+    g = g.assign(referee=g.game_id.map(ref))
     pen = con.sql("""select game_id, penalty_team, penalty_type from pbp where season_type='REG' and penalty=1
                      and penalty_type is not null and season >= 2015""").df()
     gm = g[(g.game_type == "REG") & g.result.notna() & g.referee.notna() & (g.location == "Home") & (g.season >= 2015)][
@@ -502,8 +517,8 @@ def market(g: pd.DataFrame, eras: list[dict]) -> dict:
     sits = [("Home team covers the spread", x, "cover"), ("Home underdog covers", x[(x.spread_line < 0) & (x.location == "Home")], "cover"),
             ("Home favorite of 10+ covers", x[(x.spread_line >= 10) & (x.location == "Home")], "cover"), ("Over hits", x, "ou"),
             ("Over hits, night games (7 p.m. ET or later)", x[x.prime], "ou"), ("Over hits, division games", x[x.div_game == 1], "ou"),
-            ("Over hits, outdoors with 15+ mph wind", x[(x.wind >= 15) & (x.roof == "outdoors")], "ou"),
-            ("Over hits, outdoors at 32°F or colder", x[(x.temp <= 32) & (x.roof == "outdoors")], "ou")]
+            ("Over hits, outdoors with 15+ mph wind", x[(x.wind >= 15) & (x.kind == "outdoor")], "ou"),
+            ("Over hits, outdoors at 32°F or colder", x[(x.temp <= 32) & (x.kind == "outdoor")], "ou")]
     rows = []
     for name, z, col in sits:
         r = {"situation": name, **rate(z, col), "by_era": []}
@@ -512,7 +527,7 @@ def market(g: pd.DataFrame, eras: list[dict]) -> dict:
             if len(ze) >= 30:
                 r["by_era"].append({"era": e["name"], **rate(ze, col)})
         rows.append(r)
-    outd = x[x.roof == "outdoors"]
+    outd = x[x.kind == "outdoor"]
     recent = outd[outd.season >= 2020]
     return {"from": int(x.season.min()), "to": int(x.season.max()), "games": int(len(x)), "situations": rows,
             "weather_missing_since_2020": round(float(recent.wind.isna().mean()), 3) if len(recent) else None,

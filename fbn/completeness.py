@@ -18,7 +18,8 @@ from fbn.core import State, data_dir, load_sources_config
 MAX_DROP = 0.25
 
 # raw table -> the source in config/sources.yml that fills it (default: the same name)
-TABLE_SOURCE = {t: "nflverse" for t in ("pbp", "ftn", "schedules", "contracts", "players")}
+TABLE_SOURCE = {t: "nflverse" for t in ("pbp", "ftn", "schedules", "players", "teams", "officials")}
+TABLE_SOURCE["weather"] = "openmeteo"
 SKIP: set[str] = set()
 
 

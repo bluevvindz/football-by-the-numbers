@@ -7,7 +7,7 @@ from fbn import cli
 def test_failed_ingest_blocks_publish(tmp_path, monkeypatch):
     monkeypatch.setenv("FBN_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("FBN_PRIVATE_DIR", str(tmp_path / "private"))
-    monkeypatch.setattr(cli, "ingest", lambda force, offline: {"nflverse": {"status": "failed", "error": "controlled outage"}})
+    monkeypatch.setattr(cli, "ingest", lambda force, offline: {"nflverse": {"status": "failed", "error": "controlled outage", "critical": True}})
     monkeypatch.setattr(cli, "row_counts", lambda: {})
     built = []
     import fbn.compute

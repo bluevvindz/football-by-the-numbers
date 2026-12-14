@@ -1,0 +1,14 @@
+game_id,stadium,lat,lon,kind
+2009_13_NYJ_BUF,Rogers Centre,43.641,-79.389,dome
+2010_09_CHI_BUF,Rogers Centre,43.641,-79.389,dome
+2011_08_WAS_BUF,Rogers Centre,43.641,-79.389,dome
+2012_15_SEA_BUF,Rogers Centre,43.641,-79.389,dome
+2010_15_CHI_MIN,TCF Bank Stadium,44.977,-93.225,outdoor
+2005_02_NYG_NO,Giants Stadium,40.813,-74.074,outdoor
+2005_04_BUF_NO,Alamodome,29.417,-98.479,dome
+2005_06_ATL_NO,Alamodome,29.417,-98.479,dome
+2005_08_MIA_NO,Tiger Stadium (LSU),30.412,-91.184,outdoor
+2005_09_CHI_NO,Tiger Stadium (LSU),30.412,-91.184,outdoor
+2005_13_TB_NO,Tiger Stadium (LSU),30.412,-91.184,outdoor
+2005_15_CAR_NO,Tiger Stadium (LSU),30.412,-91.184,outdoor
+2005_16_DET_NO,Alamodome,29.417,-98.479,dome
