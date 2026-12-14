@@ -131,6 +131,8 @@ input[type=range]{flex:1;min-width:180px;accent-color:var(--accent);height:44px}
 .attr .v{font:800 18px "Big Shoulders Display";text-align:right}
 .bar{height:8px;border-radius:4px;background:#22382a;overflow:hidden}.bar i{display:block;height:100%;background:var(--chalk);border-radius:4px}
 .tags{display:flex;flex-wrap:wrap;gap:6px}.tag{font-size:12.5px;font-weight:600;padding:3px 9px;border-radius:999px;background:#22382a}
+.tag.drillable{border:1px solid transparent;color:var(--ink);font:600 12.5px Inter,sans-serif;cursor:pointer;min-height:32px}.tag.drillable:hover,.tag.drillable[aria-expanded=true]{border-color:var(--accent)}.tag.drillable[aria-expanded=true] span{display:inline-block;transform:rotate(90deg)}
+.drill{margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(5,8,6,.6);font-size:14px}.drill p{margin:0 0 8px}.drill table{font-size:13.5px}.drill b.w{color:var(--luck)}.drill b.l{color:var(--unl)}
 .tag.lk{background:color-mix(in srgb,var(--luck) 30%,transparent)}.tag.ul{background:color-mix(in srgb,var(--unl) 30%,transparent)}
 /* scoreboard + matchup */
 .board{background:#050806;border:3px solid #2b2b2b;border-radius:14px;padding:14px 18px;box-shadow:inset 0 0 30px rgba(255,200,61,.06)}

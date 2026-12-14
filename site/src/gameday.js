@@ -55,10 +55,14 @@ function standingsThrough(w) {
   for (const k in s) { const x = s[k], e = 2.37; x.xw = x.g ? x.g * x.pf ** e / (x.pf ** e + x.pa ** e) : 0; x.over = x.w + x.t / 2 - x.xw; }
   return s;
 }
+// One source for luck and play thresholds: the field chips, the lists, the card headline and the card's chips all use these.
+const LUCK = .75, GOODP = .05;
+const luckState = over => over >= LUCK ? 'lk' : over <= -LUCK ? 'ul' : '';
+const BASE = document.body.dataset.base ?? '/', link = p => (BASE === '/' ? `/${p}/` : `${BASE}${p}/index.html`);
 const netAt = (t, w) => { const r = D.net[t] || {}; let v = 0; for (const k in r) if (+k <= w) v = r[k]; return v; };
 const GOOD = 0.25;   // net EPA per play that reaches the sideline
 function verdict(over, net) {
-  const lucky = over >= 0.75, unlucky = over <= -0.75, good = net >= 0.05, bad = net <= -0.05;
+  const ls = luckState(over), lucky = ls === 'lk', unlucky = ls === 'ul', good = net >= GOODP, bad = net <= -GOODP;
   if (good && unlucky) return ['Good, and better than its record', 'ul'];
   if (good && lucky) return ['Good, and a little lucky too', 'lk'];
   if (good) return ['Good, and its record is about right', ''];
@@ -86,22 +90,54 @@ function drawField() {
   for (const o of pts) {
     const el = pitch.querySelector(`[data-t="${o.t}"]`);
     el.style.left = o.x + '%'; el.style.top = o.y + '%';
-    el.className = 'chip' + (o.over >= .75 ? ' lk' : o.over <= -.75 ? ' ul' : '') + (o.t === sel ? ' on' : '') + (o.t === fav ? ' fav' : '');
+    el.className = 'chip' + (luckState(o.over) ? ' ' + luckState(o.over) : '') + (o.t === sel ? ' on' : '') + (o.t === fav ? ' fav' : '');
     el.title = `${T[o.t].name}, through Week ${w}: ${s[o.t].w}-${s[o.t].l}${s[o.t].t ? '-' + s[o.t].t : ''}, ${o.over >= 0 ? '+' : ''}${o.over.toFixed(1)} wins vs scoring, ${o.net >= 0 ? '+' : ''}${o.net.toFixed(2)} points per play. ${verdict(o.over, o.net)[0]}.`;
   }
-  const groups = [['Better than their record', p => p.net >= .05 && p.over <= -.75], ['Records ahead of their play', p => p.net < .05 && p.over >= .75]];
+  const groups = [['Better than their record', p => p.net >= GOODP && luckState(p.over) === 'ul'], ['Records ahead of their play', p => p.net < GOODP && luckState(p.over) === 'lk']];
   $('#vlist').innerHTML = groups.map(([h, f]) => { const g = pts.filter(f).sort((a, b) => Math.abs(b.over) - Math.abs(a.over)); return `<div><h3>${h}</h3><p class="dim sm">${g.length ? g.map(p => `<button class="lnk" type="button" data-t="${p.t}">${esc(T[p.t].nickname)}</button> ${s[p.t].w}-${s[p.t].l}`).join(' · ') : 'None right now.'}</p></div>`; }).join('');
 }
 if (pitch) new ResizeObserver(() => drawField()).observe(pitch);
 let sel = T[fav] ? fav : D.teams.slice().sort((a, b) => b.over - a.over)[0].team;
 function attr(label, v) { return `<div class="attr"><span>${label}</span><span class="v">${v}</span><span class="bar"><i style="width:${(v - 40) / 59 * 100}%;background:var(--accent)"></i></span></div>`; }
-function cardHTML(t, w) {
-  if (w != null && w < maxWk) { const s = standingsThrough(w)[t.team]; t = { ...t, w: s.w, l: s.l, tie: s.t, over: s.over, xw: s.xw, cw: s.cw ?? t.cw, cl: s.cl ?? t.cl, partial: w }; }
-  const lk = t.over >= .75 ? '<span class="tag lk">Winning more than scoring predicts</span>' : t.over <= -.75 ? '<span class="tag ul">Winning less than scoring predicts</span>' : '<span class="tag">Record matches scoring</span>';
-  return `<div class="chead"><div>${badge(t)}<div class="tname" style="margin-top:8px">${esc(t.name)}</div><div class="rec">${t.w}-${t.l}${t.tie ? '-' + t.tie : ''}${t.partial ? ` through Week ${t.partial}` : ''} · ${esc(t.division)}</div></div><div class="ovr">${t.ovr}<small>Overall</small></div></div>
-  <div class="attrs">${attr('Offense', t.off)}${attr('Defense', t.def)}${attr('Passing', t.pass)}${attr('Running', t.run)}${attr('Pass defense', t.pdef)}${attr('Run defense', t.rdef)}</div>
-  <p style="margin:0 0 8px;font-weight:700">${esc(verdict(t.over, netAt(t.team, t.partial ?? 99))[0])}</p><div class="tags">${lk}${t.partial ? '' : `<span class="tag">One-score games ${t.cw}-${t.cl}</span>`}<span class="tag">Scoring predicts ${t.xw.toFixed(1)} wins</span></div>`;
+const sgn = (v, d = 1) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(d);
+function teamGames(code, w) {
+  return played.filter(g => g[0] <= w && (g[1] === code || g[2] === code)).map(g => {
+    const home = g[1] === code, us = home ? g[3] : g[4], them = home ? g[4] : g[3];
+    return { wk: g[0], opp: home ? g[2] : g[1], home, us, them, res: us > them ? 'W' : us < them ? 'L' : 'T' };
+  });
 }
+function cardHTML(t, w) {
+  const W = w != null && w < maxWk ? w : maxWk, partial = W < maxWk;
+  if (partial) { const s = standingsThrough(W)[t.team]; t = { ...t, w: s.w, l: s.l, tie: s.t, over: s.over, xw: s.xw, pf: s.pf, pa: s.pa }; }
+  const gs = teamGames(t.team, W), close = gs.filter(g => Math.abs(g.us - g.them) <= 8);
+  const cw = close.filter(g => g.res === 'W').length, cl = close.filter(g => g.res === 'L').length, ct = close.length - cw - cl;
+  const net = netAt(t.team, W), ls = luckState(t.over), n = gs.length;
+  const luckTxt = ls === 'lk' ? `Won ${t.over.toFixed(1)} more than its points predict` : ls === 'ul' ? `Won ${(-t.over).toFixed(1)} fewer than its points predict` : 'Record in line with its points';
+  const chip = (d, cls, txt) => `<button type="button" class="tag drillable${cls ? ' ' + cls : ''}" data-d="${d}" aria-expanded="false">${txt} <span aria-hidden="true">▸</span></button>`;
+  return `<div class="tc" data-team="${t.team}" data-w="${W}"><div class="chead"><div>${badge(t)}<div class="tname" style="margin-top:8px">${esc(t.name)}</div><div class="rec">${t.w}-${t.l}${t.tie ? '-' + t.tie : ''}${partial ? ` through Week ${W}` : ''} · ${esc(t.division)}</div></div><div class="ovr">${t.ovr}<small>Overall</small></div></div>
+  <div class="attrs">${attr('Offense', t.off)}${attr('Defense', t.def)}${attr('Passing', t.pass)}${attr('Running', t.run)}${attr('Pass defense', t.pdef)}${attr('Run defense', t.rdef)}</div>
+  <p style="margin:0 0 8px;font-weight:700">${esc(verdict(t.over, net)[0])}</p>
+  <div class="tags">${chip('luck', ls, esc(luckTxt))}${chip('close', '', `One-score games ${cw}-${cl}${ct ? '-' + ct : ''}`)}${chip('play', net >= GOODP ? 'lk' : net <= -GOODP ? 'ul' : '', `Plays ${sgn(net, 2)} pts/play`)}${chip('games', '', `Every game (${n})`)}</div>
+  <div class="drill" hidden></div></div>`;
+}
+function drillHTML(code, W, d) {
+  const t = T[code], s = W < maxWk ? standingsThrough(W)[code] : { w: t.w, l: t.l, t: t.tie, pf: t.pf, pa: t.pa, xw: t.xw, over: t.over };
+  const gs = teamGames(code, W), n = gs.length;
+  const row = g => `<tr><td>${g.wk}</td><td>${g.home ? 'vs' : 'at'} ${esc(T[g.opp].nickname)}</td><td class="n"><b class="${g.res === 'W' ? 'w' : g.res === 'L' ? 'l' : ''}">${g.res}</b> ${g.us}-${g.them}</td></tr>`;
+  const tbl = list => list.length ? `<div class="scroll"><table><thead><tr><th>Week</th><th>Opponent</th><th class="n">Result</th></tr></thead><tbody>${list.map(row).join('')}</tbody></table></div>` : '<p class="dim sm">None yet.</p>';
+  if (d === 'luck') return `<p>${esc(t.nickname)} scored ${s.pf} and allowed ${s.pa} in ${n} games. Teams with those points usually go about <b>${s.xw.toFixed(1)}-${(n - s.xw).toFixed(1)}</b>; they are <b>${s.w}-${s.l}${s.t ? '-' + s.t : ''}</b>, a gap of ${sgn(s.over)} wins. We call a gap of ${LUCK} wins or more lucky or unlucky. Most of a gap usually comes from one-score games, which barely carry over from one half of a season to the next.</p><p class="dim sm">Points formula: points for to the power 2.37, over the sum of both. <a href="${link('lucky')}">Why records drift →</a></p>`;
+  if (d === 'close') return `<p>Games decided by 8 points or less:</p>${tbl(gs.filter(g => Math.abs(g.us - g.them) <= 8))}`;
+  if (d === 'play') { const all = D.teams.map(x => [x.team, netAt(x.team, W)]).sort((a, b) => b[1] - a[1]), rk = all.findIndex(x => x[0] === code) + 1, v = netAt(code, W);
+    return `<p>Expected points added per play, offense minus defense, through Week ${W}: <b>${sgn(v, 3)}</b>, #${rk} of 32. This is how well a team plays snap to snap, before luck in close games. We call ${sgn(GOODP, 2)} or better good and ${sgn(-GOODP, 2)} or worse struggling.</p><p class="dim sm">Ratings above are on a scale where 75 is league average; they use the same play-by-play.</p>`; }
+  return tbl(gs);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('.tag.drillable'); if (!b) return;
+  const tc = b.closest('.tc'), box = tc.querySelector('.drill'), open = b.getAttribute('aria-expanded') === 'true';
+  tc.querySelectorAll('.tag.drillable').forEach(x => x.setAttribute('aria-expanded', 'false'));
+  if (open) { box.hidden = true; return; }
+  b.setAttribute('aria-expanded', 'true'); box.innerHTML = drillHTML(tc.dataset.team, +tc.dataset.w, b.dataset.d); box.hidden = false;
+});
 function showCard(code) {
   sel = code; const t = T[code];
   $('#tcard').innerHTML = cardHTML(t, +wk.value) + (+wk.value < maxWk ? '<p class="dim sm">Ratings are as of today; record and luck are as of the week shown.</p>' : '') + `<div class="ctrl"><button class="btn go" type="button" id="toMatch">Put in a matchup</button><button class="btn" type="button" id="toFav">Make my team</button></div>`;
