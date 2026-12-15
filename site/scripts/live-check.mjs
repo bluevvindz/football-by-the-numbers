@@ -9,7 +9,7 @@
 //      - an HTTP error, a page script error, or a same-site file (data, script) that fails to load
 //      - NaN, undefined, Infinity, null, or a unit with no number, in the text a visitor sees
 //        (same rules as check-dist.mjs, but after the page's own scripts have filled it in)
-//      - a static number from the build missing from the live page (the live page isn't this build)
+//      - a number from the built page missing from the page as served (the live page isn't this build)
 //      - on phone: the page is wider than the screen
 // Exit 1 lists every problem; site.yml's alert job opens an issue. Screenshots of failing pages go to
 // OUT (default /tmp/live-check) for the run's artifact.
@@ -17,7 +17,7 @@
 // Shared by the Second Order Data sites; keep the copies identical.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
-import { textHits } from './check-dist.mjs';
+import { textHits, visibleText } from './check-dist.mjs';
 
 const require = createRequire(process.env.PW_DIR ? `${process.env.PW_DIR}/` : import.meta.url);
 const SITE = (process.env.SITE || '').replace(/\/$/, '');
@@ -61,7 +61,8 @@ async function main() {
   if (b.build !== EXPECT) { console.error(`::error::${SITE} never served build ${EXPECT} (last answer: ${JSON.stringify(b).slice(0, 200)})`); return 1; }
 
   const { chromium, devices } = require('playwright');
-  const browser = await chromium.launch();
+  // software WebGL, so pages with a 3D globe render on runners without a GPU
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const origin = new URL(SITE).origin;
   const pages = pick(Object.keys(b.pages));
   const problems = [];
@@ -86,13 +87,13 @@ async function main() {
       await page.waitForTimeout(1500);   // let charts and counters finish
       const got = await page.evaluate(() => {
         const shown = document.body?.innerText || '';
-        const copy = document.body?.cloneNode(true);
-        copy?.querySelectorAll('script,style,svg,noscript,template').forEach((n) => n.remove());
-        return { shown, all: (copy?.textContent || '').replace(/\s+/g, ' '), wide: document.documentElement.scrollWidth - window.innerWidth };
-      }).catch((e) => ({ shown: '', all: '', wide: 0, err: e.message }));
+        return { shown, wide: document.documentElement.scrollWidth - window.innerWidth };
+      }).catch(() => ({ shown: '', wide: 0 }));
       for (const h of textHits(got.shown.replace(/\s+/g, ' '))) errs.push(`broken value: …${h}…`);
       if (view === 'desktop') {
-        const missing = (b.pages[path] || []).filter((n) => !got.all.includes(n));
+        // the page as served, before its scripts change anything (a live counter updates its numbers)
+        const served = res ? visibleText(await res.text().catch(() => '')) : '';
+        const missing = (b.pages[path] || []).filter((n) => !served.includes(n));
         if (missing.length) errs.push(`${missing.length} number(s) from the build not on the live page, e.g. ${missing.slice(0, 5).join(', ')}`);
       }
       if (view === 'phone' && got.wide > 2) errs.push(`${got.wide}px wider than the phone screen`);
