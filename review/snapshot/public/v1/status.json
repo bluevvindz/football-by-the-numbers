@@ -1,0 +1,14 @@
+{
+  "run_at": "2026-12-11T08:36:45+00:00",
+  "status": "ok",
+  "gate": "passed",
+  "published": true,
+  "failed_sources": [],
+  "stale": [],
+  "sources": {
+    "nflverse": {
+      "status": "not_due",
+      "rows": null
+    }
+  }
+}

@@ -1,0 +1,33 @@
+team,name,nickname,conf,division
+BUF,Buffalo Bills,Bills,AFC,AFC East
+MIA,Miami Dolphins,Dolphins,AFC,AFC East
+NE,New England Patriots,Patriots,AFC,AFC East
+NYJ,New York Jets,Jets,AFC,AFC East
+BAL,Baltimore Ravens,Ravens,AFC,AFC North
+CIN,Cincinnati Bengals,Bengals,AFC,AFC North
+CLE,Cleveland Browns,Browns,AFC,AFC North
+PIT,Pittsburgh Steelers,Steelers,AFC,AFC North
+HOU,Houston Texans,Texans,AFC,AFC South
+IND,Indianapolis Colts,Colts,AFC,AFC South
+JAX,Jacksonville Jaguars,Jaguars,AFC,AFC South
+TEN,Tennessee Titans,Titans,AFC,AFC South
+DEN,Denver Broncos,Broncos,AFC,AFC West
+KC,Kansas City Chiefs,Chiefs,AFC,AFC West
+LV,Las Vegas Raiders,Raiders,AFC,AFC West
+LAC,Los Angeles Chargers,Chargers,AFC,AFC West
+DAL,Dallas Cowboys,Cowboys,NFC,NFC East
+NYG,New York Giants,Giants,NFC,NFC East
+PHI,Philadelphia Eagles,Eagles,NFC,NFC East
+WAS,Washington Commanders,Commanders,NFC,NFC East
+CHI,Chicago Bears,Bears,NFC,NFC North
+DET,Detroit Lions,Lions,NFC,NFC North
+GB,Green Bay Packers,Packers,NFC,NFC North
+MIN,Minnesota Vikings,Vikings,NFC,NFC North
+ATL,Atlanta Falcons,Falcons,NFC,NFC South
+CAR,Carolina Panthers,Panthers,NFC,NFC South
+NO,New Orleans Saints,Saints,NFC,NFC South
+TB,Tampa Bay Buccaneers,Buccaneers,NFC,NFC South
+ARI,Arizona Cardinals,Cardinals,NFC,NFC West
+LA,Los Angeles Rams,Rams,NFC,NFC West
+SF,San Francisco 49ers,49ers,NFC,NFC West
+SEA,Seattle Seahawks,Seahawks,NFC,NFC West

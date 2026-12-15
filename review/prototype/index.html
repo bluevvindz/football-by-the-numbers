@@ -1,0 +1,477 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lucky or Good: game-day prototype</title>
+<meta name="claude:search" content="A prototype redesign of an NFL stats site called Lucky or Good, styled like a night game: turf field, scoreboard digits. Visitors drag a week slider to watch teams move between lucky and unlucky on a football field, compare two teams on rating cards and simulate the game, call fourth downs as the coach against history, and pick winners to see playoff odds change.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a game-day broadcast that checked the numbers. Loud headlines, honest fine print.
+   IDEA: the stadium at night: the field is the chart, the scoreboard is the result.
+   PICTURE: a mowed-turf field with every team placed by luck, chalk yard lines, end zones labelled Unlucky and Lucky.
+   COLOUR and TYPE: night black-green, turf greens, chalk white, scoreboard amber; orange = lucky, blue = unlucky. Big Shoulders Display + Inter.
+   LAYOUT: sticky nav, field hero with team card, then Matchup, Coach, Playoff race as full-width bands. */
+:root{color-scheme:dark;--bg:#0a110d;--panel:#111b15;--panel2:#16241b;--line:#24382b;--ink:#eef3ee;--dim:#9fb3a4;--chalk:#f4f7f1;--amber:#ffc83d;--luck:#ff7a1a;--unl:#4aa8ff;--turf1:#1d5a32;--turf2:#1a5230;--accent:var(--amber);--t1:#1d5a32;--t2:#ffc83d}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big,.num{font-family:"Big Shoulders Display",Impact,sans-serif;letter-spacing:.01em}
+h1{font-size:clamp(40px,6vw,72px);line-height:.95;margin:0 0 10px;font-weight:900;text-wrap:balance}
+h2{font-size:clamp(32px,4vw,48px);line-height:1;margin:0 0 8px;font-weight:900}
+h3{font-size:22px;margin:0;font-weight:800}
+p{margin:0 0 12px;max-width:66ch}.dim{color:var(--dim)}.sm{font-size:13.5px}
+a{color:inherit}
+.top{position:sticky;top:0;z-index:30;background:rgba(10,17,13,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top .in{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px);display:flex;align-items:center;gap:20px;min-height:58px}
+.brand{font:900 26px "Big Shoulders Display";text-decoration:none;white-space:nowrap}.brand b{color:var(--amber)}
+.nav{display:flex;gap:4px;margin-left:auto;overflow-x:auto}.nav a{flex:none;text-decoration:none;color:var(--dim);font-weight:600;font-size:14px;padding:8px 12px;border-radius:8px}
+.nav a:hover,.nav a:focus-visible{color:var(--ink);background:var(--panel2)}
+.band{padding:clamp(28px,4vw,56px) max(4vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.band.alt{background:var(--panel)}
+.kick{color:var(--amber);font-weight:700;font-size:14px;margin-bottom:6px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:22px;align-items:start;margin-top:18px}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
+/* the field */
+.field{position:relative;border-radius:14px;overflow:hidden;background:repeating-linear-gradient(90deg,var(--turf1) 0 5%,var(--turf2) 5% 10%);box-shadow:inset 0 0 0 3px rgba(244,247,241,.85),0 20px 50px rgba(0,0,0,.45);aspect-ratio:2.05/1;min-height:300px}
+.ez{position:absolute;top:0;bottom:0;width:8.333%;display:flex;align-items:center;justify-content:center}
+.ez span{writing-mode:vertical-rl;transform:rotate(180deg);font:900 clamp(18px,2.6vw,34px) "Big Shoulders Display";letter-spacing:.12em;color:rgba(255,255,255,.92)}
+.ez.l{left:0;background:color-mix(in srgb,var(--unl) 70%,#0b2a18)}.ez.r{right:0;background:color-mix(in srgb,var(--luck) 72%,#2a160b)}.ez.r span{transform:none}
+.yl{position:absolute;top:0;bottom:0;width:2px;background:rgba(244,247,241,.55)}
+.ynum{position:absolute;bottom:22px;transform:translateX(-50%);font:800 clamp(12px,1.6vw,20px) "Big Shoulders Display";color:rgba(244,247,241,.8)}
+.ynum.t{top:22px;bottom:auto;transform:translateX(-50%) rotate(180deg)}
+.chip{position:absolute;transform:translate(-50%,-50%);font:800 clamp(10px,1.15vw,13px) Inter;padding:3px 6px;border-radius:6px;background:var(--chalk);color:#0a110d;border:0;cursor:pointer;transition:left .45s ease,top .45s ease,box-shadow .2s;box-shadow:0 2px 6px rgba(0,0,0,.4);min-width:38px;min-height:22px}
+.chip.lk{background:#ffe2cc}.chip.ul{background:#d6ebff}
+.chip:hover,.chip:focus-visible,.chip.on{box-shadow:0 0 0 3px var(--amber),0 2px 8px rgba(0,0,0,.5);z-index:5;outline:none}
+@media(prefers-reduced-motion:reduce){.chip{transition:none}}
+.ctrl{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:14px 0 4px}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font:600 15px Inter;cursor:pointer}
+.btn.go{background:var(--amber);color:#1a1300;border-color:var(--amber)}
+.btn:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+input[type=range]{flex:1;min-width:180px;accent-color:var(--amber);height:44px}
+select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font:600 16px Inter;padding:0 10px}
+.how{font-size:14px;color:var(--dim);border-left:3px solid var(--line);padding-left:12px;margin:10px 0}
+/* team card */
+.card{background:linear-gradient(160deg,#1b2d21,#0f1913);border:1px solid #2e4a37;border-radius:16px;padding:16px 18px;box-shadow:0 14px 34px rgba(0,0,0,.4)}
+.chead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.ovr{font:900 64px/0.85 "Big Shoulders Display";color:var(--amber)}.ovr small{display:block;font:600 11px Inter;color:var(--dim);text-align:right;margin-top:4px}
+.tname{font:900 30px/1 "Big Shoulders Display"}.rec{color:var(--dim);font-size:14px;margin-top:4px}
+.attrs{display:grid;gap:7px;margin:14px 0 10px}
+.attr{display:grid;grid-template-columns:118px 34px minmax(0,1fr);gap:8px;align-items:center;font-size:13.5px}
+.attr .v{font:800 18px "Big Shoulders Display";text-align:right}
+.bar{height:8px;border-radius:4px;background:#22382a;overflow:hidden}.bar i{display:block;height:100%;background:var(--chalk);border-radius:4px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}.tag{font-size:12.5px;font-weight:600;padding:3px 9px;border-radius:999px;background:#22382a}
+.tag.lk{background:color-mix(in srgb,var(--luck) 30%,transparent)}.tag.ul{background:color-mix(in srgb,var(--unl) 30%,transparent)}
+/* scoreboard */
+.board{background:#050806;border:3px solid #2b2b2b;border-radius:14px;padding:14px 18px;box-shadow:inset 0 0 30px rgba(255,200,61,.06)}
+.digits{font:900 clamp(44px,7vw,84px)/1 "Big Shoulders Display";color:var(--amber);text-shadow:0 0 18px rgba(255,200,61,.35);font-variant-numeric:tabular-nums}
+.vs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:820px){.vs{grid-template-columns:minmax(0,1fr)}.vsmid{order:-1}}
+.vsmid{text-align:center;min-width:220px}
+.hist{display:flex;align-items:flex-end;gap:2px;height:110px;margin-top:10px}
+.hist i{flex:1;background:var(--unl);border-radius:2px 2px 0 0;min-height:1px}.hist i.h{background:var(--luck)}
+.cmp{display:grid;gap:6px;margin-top:12px}
+.cmprow{display:grid;grid-template-columns:minmax(0,1fr) 150px minmax(0,1fr);gap:8px;align-items:center;font-size:13.5px}
+.cmprow .lb{text-align:center;color:var(--dim)}.cmprow .a{display:flex;justify-content:flex-end}.cmprow .bar{flex:1}
+.cmprow .a .bar i{margin-left:auto}
+/* coach */
+.coach{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:22px}
+@media(max-width:900px){.coach{grid-template-columns:minmax(0,1fr)}}
+.mini{position:relative;height:150px;border-radius:12px;background:repeating-linear-gradient(90deg,var(--turf1) 0 10%,var(--turf2) 10% 20%);box-shadow:inset 0 0 0 3px rgba(244,247,241,.85);overflow:hidden;margin:12px 0}
+.ball{position:absolute;top:50%;width:26px;height:16px;border-radius:50%;background:#8a4b22;transform:translate(-50%,-50%);box-shadow:0 0 0 2px #f4f7f1 inset}
+.los{position:absolute;top:0;bottom:0;width:3px;background:#4aa8ff}.fdm{position:absolute;top:0;bottom:0;width:3px;background:var(--amber)}
+.mini .lab{position:absolute;top:6px;font:800 13px Inter;color:#fff;transform:translateX(-50%);white-space:nowrap}
+.choices{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.choices .btn{flex:1;min-width:120px;font-size:16px}
+.out{display:grid;gap:8px}
+.orow{display:grid;grid-template-columns:110px minmax(0,1fr) 92px;gap:10px;align-items:center;font-size:14px}
+.obar{height:20px;position:relative;background:#1d2e23;border-radius:4px}.obar i{position:absolute;top:0;bottom:0;border-radius:4px}
+.obar .zero{position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--dim)}
+/* playoff race */
+.race{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+@media(max-width:900px){.race{grid-template-columns:minmax(0,1fr)}}
+.wk{margin-bottom:14px}.wk h3{font-size:18px;margin-bottom:6px;color:var(--dim)}
+.pick{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px;align-items:center;margin:4px 0}
+.pick button{min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font:600 14px Inter;cursor:pointer;padding:0 8px}
+.pick button[aria-pressed=true]{background:var(--amber);color:#1a1300;border-color:var(--amber)}
+.pick .p{font-size:12px;color:var(--dim);text-align:center;min-width:64px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th{text-align:left;color:var(--dim);font-weight:600;font-size:12.5px;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:7px 8px;border-bottom:1px solid #1a2a20}td.n{text-align:right;white-space:nowrap}
+.pb{display:inline-block;height:8px;border-radius:4px;background:var(--amber);vertical-align:middle;margin-right:6px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.seg button{min-height:44px;padding:0 16px;border:0;background:var(--panel2);color:var(--dim);font:600 15px Inter;cursor:pointer}.seg button[aria-pressed=true]{background:var(--chalk);color:#0a110d}
+
+.fav select{min-height:40px;font-size:14px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.teamband{display:none;align-items:center;gap:14px;padding:12px max(4vw,16px);background:linear-gradient(90deg,var(--t1),color-mix(in srgb,var(--t1) 55%,#000));border-bottom:4px solid var(--t2)}
+.teamband.on{display:flex}.teamband .badge{width:54px;height:54px;font-size:18px}.teamband b{font:900 30px "Big Shoulders Display";color:#fff}.teamband span{color:rgba(255,255,255,.85);font-size:14px}
+.badge{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;width:40px;height:40px;background:var(--b1);color:#fff;border:3px solid var(--b2);font:900 14px "Big Shoulders Display";flex:none;letter-spacing:.03em}
+.chip.fav{box-shadow:0 0 0 3px var(--accent),0 0 18px var(--accent)}
+@media(max-width:640px){.field{aspect-ratio:1.15;min-height:0}.top .in{flex-wrap:wrap;gap:8px;padding-top:6px}.nav{margin-left:0;width:100%}.fav{margin-left:auto}.chip{min-width:32px;padding:2px 4px}}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:28px}@media(max-width:820px){.tiles{grid-template-columns:minmax(0,1fr)}}
+.tile{display:flex;flex-direction:column;gap:6px;text-decoration:none;padding:20px;border-radius:16px;background:linear-gradient(160deg,#1b2d21,#0f1913);border:1px solid #2e4a37;min-height:150px;transition:transform .15s,border-color .15s}
+.tile:hover,.tile:focus-visible{transform:translateY(-3px);border-color:var(--accent);outline:none}.tile b{font:900 30px/1 "Big Shoulders Display"}.tile span:last-child{color:var(--dim);font-size:14.5px}
+section[data-view][hidden]{display:none}.nav a[aria-current=page]{color:var(--ink);box-shadow:inset 0 -3px 0 var(--accent)}
+@media(prefers-reduced-motion:reduce){.tile{transition:none}}
+.q{position:absolute;font:900 clamp(16px,2.6vw,34px)/.95 "Big Shoulders Display";color:rgba(255,255,255,.14);pointer-events:none;letter-spacing:.04em}
+.q.tl{left:11%;top:9%}.q.tr{right:11%;top:9%;text-align:right}.q.bl{left:11%;bottom:9%}.q.br{right:11%;bottom:9%;text-align:right}
+.side{position:absolute;left:50%;transform:translateX(-50%);font:700 11.5px Inter;color:rgba(255,255,255,.8);background:rgba(0,0,0,.35);padding:1px 8px;border-radius:999px;white-space:nowrap;pointer-events:none}.side.t{top:4px}.side.b{bottom:4px}
+.mid{position:absolute;left:8.333%;right:8.333%;top:50%;border-top:2px dashed rgba(244,247,241,.35);pointer-events:none}
+.vlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:10px}@media(max-width:700px){.vlist{grid-template-columns:minmax(0,1fr)}}
+.vlist h3{font-size:22px}.lnk{background:none;border:0;color:var(--ink);font:700 14px Inter;text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:3px;cursor:pointer;padding:6px 0;min-height:32px}
+.sb{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;background:#050806;border:2px solid #2b2b2b;border-radius:12px;padding:10px 12px}
+.sbt{display:flex;align-items:center;gap:10px}.sbt.r{justify-content:flex-end;text-align:right}.sbt b{display:block;font:800 20px/1 "Big Shoulders Display"}.sbt small{display:block;color:var(--dim);font-size:12.5px}
+.sc{font:900 46px/1 "Big Shoulders Display";color:var(--amber);font-variant-numeric:tabular-nums;margin:0 4px}
+.sbm{text-align:center}.sbm b{display:block;font:900 18px "Big Shoulders Display";color:var(--amber)}.sbm span{display:block;font:900 30px/1 "Big Shoulders Display";color:var(--amber)}.sbm small{color:var(--dim);font-size:12px}
+.tos{display:inline-flex;gap:3px;margin-top:3px}.tos i{width:14px;height:4px;border-radius:2px;background:#333}.tos i.on{background:var(--amber)}
+.dd{margin:10px 0 4px;font-size:15.5px}.dd b{color:var(--amber)}
+.mini2{position:relative;height:120px;border-radius:10px;background:repeating-linear-gradient(90deg,var(--turf1) 0 4.1665%,var(--turf2) 4.1665% 8.333%);box-shadow:inset 0 0 0 3px rgba(244,247,241,.85);overflow:hidden;margin:10px 0}
+.ez2{position:absolute;top:0;bottom:0;width:8.333%;opacity:.9}.fl{position:absolute;top:0;bottom:0;width:1px;background:rgba(244,247,241,.45)}.fn{position:absolute;bottom:4px;transform:translateX(-50%);font:800 13px "Big Shoulders Display";color:rgba(244,247,241,.8)}
+.mini2 .los,.mini2 .fdm{transform:translateX(-1px)}.drv{position:absolute;top:46%;height:8%;background:rgba(255,200,61,.35);border-radius:3px}
+.dir{position:absolute;top:6px;left:50%;transform:translateX(-50%);font:700 11.5px Inter;background:rgba(0,0,0,.4);padding:1px 8px;border-radius:999px}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px;margin:8px 0 4px}.facts div{border-top:1px solid var(--line);padding-top:6px}.facts span{display:block;color:var(--dim);font-size:12.5px}.facts b{font-size:14.5px}
+@media(max-width:520px){.facts{grid-template-columns:minmax(0,1fr)}.sc{font-size:34px}.sbt .badge{display:none}}
+footer{padding:28px max(4vw,16px) 44px;color:var(--dim);font-size:13.5px;border-top:1px solid var(--line)}
+.proto{display:inline-block;background:var(--amber);color:#1a1300;font-weight:700;font-size:12.5px;border-radius:6px;padding:2px 8px;margin-left:10px;vertical-align:middle}
+</style></head><body>
+<header class="top"><div class="in"><a class="brand" href="#field">Lucky <b>or</b> Good</a><label class="fav"><span class="sr">Your team</span><select id="fav" aria-label="Your team"><option value="">Pick your team</option></select></label><nav class="nav" aria-label="Sections"><a href="#field">Home</a><a href="#matchup">Matchup</a><a href="#coach">You're the coach</a><a href="#race">Playoff race</a></nav></div></header>
+<main>
+<section class="band" id="field" data-view><div class="wrap">
+<div class="kick">2026 season, games through <span id="asof"></span><span class="proto">Prototype</span></div>
+<h1>Which records are lucky, and which are good?</h1>
+<p class="dim" style="font-size:18px">Left to right: luck, meaning how many more (or fewer) games a team has won than its points scored and allowed predict. Bottom to top: how good it actually plays, by expected points added per play, offense minus defense. Top left is the team to watch: playing well, record says otherwise. Drag through the season or tap a team.</p>
+<div class="hero">
+<div>
+<div class="field" id="pitch" aria-label="Football field with every team placed by luck"></div>
+<div class="ctrl"><button class="btn go" id="play" type="button">▶ Replay the season</button><label class="dim sm" for="wk">Week <b id="wkl" style="color:var(--ink)"></b></label><input type="range" id="wk" min="2" step="1"></div>
+<div class="vlist" id="vlist"></div>
+<p class="how">Midfield = exactly as many wins as scoring predicts. Every 10 yards toward the orange end zone is half a win more than predicted (usually from close games); toward the blue end zone, half a win fewer. The end zones start at 2.5 wins. Up and down: the dashed line is a league-average team; each sideline is a quarter of a point per play better or worse. In every era we checked, play carries over from one half of a season to the next; luck doesn't.</p>
+</div>
+<aside id="tcard" class="card" aria-live="polite"></aside>
+</div><div class="tiles"><a class="tile" href="#matchup"><span class="kick">Matchup</span><b>Pick two teams</b><span>Rating cards, team colors head to head, and 1,000 simulated games.</span></a><a class="tile" href="#coach"><span class="kick">You're the coach</span><b>Fourth down. Your call.</b><span>Real calls from this season, judged against every similar spot since 2015.</span></a><a class="tile" href="#race"><span class="kick">Playoff race</span><b>You pick the winners</b><span>Tap who wins each remaining game and watch the playoff odds move.</span></a></div></div></section>
+
+<section class="band" id="matchup" data-view><div class="wrap">
+<div class="kick">Matchup</div><h2>Pick two teams</h2>
+<p class="dim">Team ratings are ours, on a 0–99 scale where 75 is league average and 99 is the ceiling. Overall is our model's strength rating, which carries some weight from past seasons; offense, defense, passing and running come from this season's play-by-play only. The win chance comes from the same model we grade against the betting market (it loses to the market, and we say so).</p>
+<div class="ctrl"><select id="mh" aria-label="Home team"></select><span class="dim">hosts</span><select id="ma" aria-label="Away team"></select>
+<span class="seg" role="group" aria-label="Venue"><button type="button" id="vh" aria-pressed="true">Home field</button><button type="button" id="vn" aria-pressed="false">Neutral</button></span></div>
+<div class="vs"><div id="cardH" class="card"></div>
+<div class="vsmid board"><div class="dim sm">Chance to win</div><div class="digits"><span id="ph"></span><span style="color:#5d5326"> · </span><span id="pa"></span></div>
+<div class="dim sm" id="mtxt"></div><button class="btn go" id="sim" type="button" style="margin-top:12px;width:100%">Simulate 1,000 games</button>
+<div id="simout"></div></div>
+<div id="cardA" class="card"></div></div>
+<div class="cmp" id="cmp"></div>
+</div></section>
+
+<section class="band" id="coach" data-view><div class="wrap">
+<div class="kick">You're the coach</div><h2>Fourth down. Your call.</h2>
+<p class="dim">Real fourth downs from this season, with what the coach could see: score, clock, timeouts, the drive, the kicker. Make the call, then see how each option has gone in similar spots since 2015.</p>
+<div class="coach"><div class="card" id="sit"></div><div class="card" id="res"><h3>Make your call</h3><p class="dim">Results show here.</p></div></div>
+</div></section>
+
+<section class="band" id="race" data-view><div class="wrap">
+<div class="kick">Playoff race</div><h2>You pick the winners</h2>
+<p class="dim">Tap the winner of any remaining game, or leave it to our model. Every tap replays the rest of the season 2,000 times.</p>
+<div class="ctrl"><span class="seg" role="group" aria-label="Conference"><button type="button" id="cA" aria-pressed="true">AFC</button><button type="button" id="cN" aria-pressed="false">NFC</button></span><button class="btn" id="reset" type="button">Reset picks</button></div>
+<div class="race"><div id="picks"></div><div><div class="scroll"><table><thead><tr><th>Team</th><th>Now</th><th>Projected wins</th><th>Playoffs</th><th>Division</th></tr></thead><tbody id="odds"></tbody></table></div>
+<p class="dim sm">Ties in the standings go to division record (division titles) or conference record (wild cards), then a coin flip; the league's full tiebreakers start with head-to-head. Team strength is held fixed, so very high odds are a little too confident.</p></div></div>
+</div></section>
+</main>
+<footer><p>Prototype for review, Dec 2026. Data: nflverse (CC BY 4.0), win probability and expected points from nflverse models. Team ratings are calculated by us. Not affiliated with the NFL, any team, or EA Sports. Team colors are shown for recognition; logos would load from an outside source behind a single off switch.</p></footer>
+<script type="application/json" id="data">{"meta":{"season":2026,"last_game_date":"2026-12-10","next_week":14},"teams":[{"team":"BUF","name":"Buffalo Bills","nickname":"Bills","conf":"AFC","division":"AFC East","ovr":88,"off":86,"def":82,"pass":82,"run":88,"pdef":79,"rdef":72,"w":10,"l":2,"tie":0,"pf":350,"pa":244,"xw":8.42,"over":1.5806,"cw":5,"cl":2,"playoffs":1.0,"c1":"#00338D","c2":"#C60C30"},{"team":"MIA","name":"Miami Dolphins","nickname":"Dolphins","conf":"AFC","division":"AFC East","ovr":62,"off":64,"def":65,"pass":66,"run":69,"pdef":65,"rdef":73,"w":1,"l":11,"tie":0,"pf":179,"pa":314,"xw":2.51,"over":-1.506,"cw":1,"cl":4,"playoffs":0.0,"c1":"#008E97","c2":"#F58220"},{"team":"NE","name":"New England Patriots","nickname":"Patriots","conf":"AFC","division":"AFC East","ovr":78,"off":76,"def":73,"pass":78,"run":71,"pdef":73,"rdef":83,"w":7,"l":6,"tie":0,"pf":291,"pa":286,"xw":6.63,"over":0.3665,"cw":4,"cl":3,"playoffs":0.5875,"c1":"#002244","c2":"#C60C30"},{"team":"NYJ","name":"New York Jets","nickname":"Jets","conf":"AFC","division":"AFC East","ovr":67,"off":75,"def":70,"pass":75,"run":74,"pdef":68,"rdef":69,"w":4,"l":8,"tie":0,"pf":244,"pa":290,"xw":4.79,"over":-0.7889,"cw":2,"cl":5,"playoffs":0.0005,"c1":"#003F2D","c2":"#000000"},{"team":"BAL","name":"Baltimore Ravens","nickname":"Ravens","conf":"AFC","division":"AFC North","ovr":71,"off":74,"def":72,"pass":74,"run":78,"pdef":73,"rdef":71,"w":4,"l":8,"tie":0,"pf":265,"pa":320,"xw":4.68,"over":-0.681,"cw":3,"cl":5,"playoffs":0.0026,"c1":"#241773","c2":"#9E7C0C"},{"team":"CIN","name":"Cincinnati Bengals","nickname":"Bengals","conf":"AFC","division":"AFC North","ovr":80,"off":86,"def":74,"pass":86,"run":71,"pdef":76,"rdef":73,"w":8,"l":4,"tie":0,"pf":327,"pa":251,"xw":7.82,"over":0.1786,"cw":3,"cl":3,"playoffs":0.9113,"c1":"#FB4F14","c2":"#000000"},{"team":"CLE","name":"Cleveland Browns","nickname":"Browns","conf":"AFC","division":"AFC North","ovr":74,"off":71,"def":79,"pass":73,"run":62,"pdef":81,"rdef":78,"w":7,"l":5,"tie":0,"pf":228,"pa":246,"xw":5.46,"over":1.5388,"cw":6,"cl":3,"playoffs":0.549,"c1":"#FF3C00","c2":"#311D00"},{"team":"PIT","name":"Pittsburgh Steelers","nickname":"Steelers","conf":"AFC","division":"AFC North","ovr":79,"off":73,"def":81,"pass":69,"run":82,"pdef":81,"rdef":88,"w":8,"l":4,"tie":0,"pf":254,"pa":216,"xw":7.14,"over":0.8617,"cw":5,"cl":2,"playoffs":0.9125,"c1":"#000000","c2":"#FFB612"},{"team":"HOU","name":"Houston Texans","nickname":"Texans","conf":"AFC","division":"AFC South","ovr":78,"off":80,"def":77,"pass":83,"run":66,"pdef":76,"rdef":76,"w":5,"l":7,"tie":0,"pf":295,"pa":258,"xw":6.94,"over":-1.9449,"cw":2,"cl":6,"playoffs":0.0571,"c1":"#03202F","c2":"#A71930"},{"team":"IND","name":"Indianapolis Colts","nickname":"Colts","conf":"AFC","division":"AFC South","ovr":65,"off":63,"def":70,"pass":58,"run":81,"pdef":73,"rdef":64,"w":3,"l":9,"tie":0,"pf":241,"pa":331,"xw":3.84,"over":-0.8445,"cw":2,"cl":5,"playoffs":0.0001,"c1":"#002C5F","c2":"#a5acaf"},{"team":"JAX","name":"Jacksonville Jaguars","nickname":"Jaguars","conf":"AFC","division":"AFC South","ovr":84,"off":84,"def":87,"pass":80,"run":81,"pdef":83,"rdef":95,"w":8,"l":4,"tie":0,"pf":333,"pa":214,"xw":8.88,"over":-0.8845,"cw":2,"cl":3,"playoffs":0.9849,"c1":"#006778","c2":"#000000"},{"team":"TEN","name":"Tennessee Titans","nickname":"Titans","conf":"AFC","division":"AFC South","ovr":62,"off":71,"def":61,"pass":71,"run":74,"pdef":60,"rdef":72,"w":2,"l":10,"tie":0,"pf":244,"pa":347,"xw":3.63,"over":-1.6321,"cw":2,"cl":5,"playoffs":0.0,"c1":"#4495D2","c2":"#D50A0A"},{"team":"DEN","name":"Denver Broncos","nickname":"Broncos","conf":"AFC","division":"AFC West","ovr":81,"off":74,"def":78,"pass":76,"run":75,"pdef":80,"rdef":76,"w":9,"l":3,"tie":0,"pf":282,"pa":247,"xw":6.93,"over":2.0655,"cw":6,"cl":0,"playoffs":0.9822,"c1":"#002244","c2":"#FB4F14"},{"team":"KC","name":"Kansas City Chiefs","nickname":"Chiefs","conf":"AFC","division":"AFC West","ovr":85,"off":86,"def":88,"pass":83,"run":85,"pdef":87,"rdef":83,"w":9,"l":3,"tie":0,"pf":298,"pa":186,"xw":9.04,"over":-0.0414,"cw":3,"cl":2,"playoffs":0.9918,"c1":"#E31837","c2":"#FFB612"},{"team":"LV","name":"Las Vegas Raiders","nickname":"Raiders","conf":"AFC","division":"AFC West","ovr":67,"off":73,"def":64,"pass":77,"run":62,"pdef":66,"rdef":70,"w":5,"l":7,"tie":0,"pf":291,"pa":340,"xw":4.91,"over":0.0941,"cw":3,"cl":3,"playoffs":0.0205,"c1":"#000000","c2":"#A5ACAF"},{"team":"LAC","name":"Los Angeles Chargers","nickname":"Chargers","conf":"AFC","division":"AFC West","ovr":63,"off":60,"def":68,"pass":62,"run":64,"pdef":70,"rdef":67,"w":1,"l":11,"tie":0,"pf":190,"pa":321,"xw":2.69,"over":-1.6872,"cw":1,"cl":5,"playoffs":0.0,"c1":"#007BC7","c2":"#ffc20e"},{"team":"DAL","name":"Dallas Cowboys","nickname":"Cowboys","conf":"NFC","division":"NFC East","ovr":72,"off":86,"def":60,"pass":85,"run":83,"pdef":61,"rdef":57,"w":5,"l":8,"tie":0,"pf":385,"pa":387,"xw":6.46,"over":-1.4601,"cw":2,"cl":6,"playoffs":0.0138,"c1":"#002244","c2":"#B0B7BC"},{"team":"NYG","name":"New York Giants","nickname":"Giants","conf":"NFC","division":"NFC East","ovr":74,"off":75,"def":73,"pass":77,"run":72,"pdef":73,"rdef":76,"w":7,"l":4,"tie":1,"pf":283,"pa":277,"xw":6.15,"over":1.3477,"cw":6,"cl":2,"playoffs":0.8515,"c1":"#0B2265","c2":"#A71930"},{"team":"PHI","name":"Philadelphia Eagles","nickname":"Eagles","conf":"NFC","division":"NFC East","ovr":69,"off":66,"def":67,"pass":68,"run":70,"pdef":70,"rdef":66,"w":4,"l":8,"tie":0,"pf":244,"pa":314,"xw":4.26,"over":-0.2582,"cw":4,"cl":4,"playoffs":0.0026,"c1":"#004C54","c2":"#A5ACAF"},{"team":"WAS","name":"Washington Commanders","nickname":"Commanders","conf":"NFC","division":"NFC East","ovr":72,"off":74,"def":72,"pass":73,"run":74,"pdef":72,"rdef":79,"w":5,"l":6,"tie":1,"pf":265,"pa":287,"xw":5.43,"over":0.0654,"cw":3,"cl":4,"playoffs":0.1362,"c1":"#5A1414","c2":"#FFB612"},{"team":"CHI","name":"Chicago Bears","nickname":"Bears","conf":"NFC","division":"NFC North","ovr":85,"off":78,"def":82,"pass":78,"run":79,"pdef":86,"rdef":65,"w":10,"l":2,"tie":0,"pf":328,"pa":241,"xw":8.1,"over":1.9011,"cw":5,"cl":1,"playoffs":0.9872,"c1":"#0B162A","c2":"#E64100"},{"team":"DET","name":"Detroit Lions","nickname":"Lions","conf":"NFC","division":"NFC North","ovr":83,"off":87,"def":72,"pass":86,"run":85,"pdef":71,"rdef":74,"w":9,"l":3,"tie":0,"pf":343,"pa":271,"xw":7.63,"over":1.367,"cw":5,"cl":2,"playoffs":0.9511,"c1":"#0076B6","c2":"#B0B7BC"},{"team":"GB","name":"Green Bay Packers","nickname":"Packers","conf":"NFC","division":"NFC North","ovr":78,"off":74,"def":79,"pass":80,"run":58,"pdef":81,"rdef":73,"w":7,"l":5,"tie":0,"pf":272,"pa":267,"xw":6.13,"over":0.8681,"cw":3,"cl":1,"playoffs":0.1726,"c1":"#203731","c2":"#FFB612"},{"team":"MIN","name":"Minnesota Vikings","nickname":"Vikings","conf":"NFC","division":"NFC North","ovr":80,"off":67,"def":86,"pass":68,"run":71,"pdef":90,"rdef":79,"w":10,"l":3,"tie":0,"pf":254,"pa":201,"xw":8.26,"over":1.7422,"cw":5,"cl":1,"playoffs":0.9926,"c1":"#4F2683","c2":"#FFC62F"},{"team":"ATL","name":"Atlanta Falcons","nickname":"Falcons","conf":"NFC","division":"NFC South","ovr":67,"off":66,"def":72,"pass":60,"run":83,"pdef":73,"rdef":75,"w":3,"l":9,"tie":0,"pf":227,"pa":306,"xw":3.96,"over":-0.9611,"cw":0,"cl":4,"playoffs":0.0175,"c1":"#A71930","c2":"#000000"},{"team":"CAR","name":"Carolina Panthers","nickname":"Panthers","conf":"NFC","division":"NFC South","ovr":74,"off":80,"def":72,"pass":76,"run":83,"pdef":73,"rdef":66,"w":6,"l":6,"tie":0,"pf":309,"pa":319,"xw":5.77,"over":0.2263,"cw":3,"cl":3,"playoffs":0.8641,"c1":"#0085CA","c2":"#000000"},{"team":"NO","name":"New Orleans Saints","nickname":"Saints","conf":"NFC","division":"NFC South","ovr":67,"off":69,"def":71,"pass":73,"run":64,"pdef":70,"rdef":71,"w":3,"l":9,"tie":0,"pf":244,"pa":309,"xw":4.36,"over":-1.3633,"cw":3,"cl":5,"playoffs":0.0137,"c1":"#D3BC8D","c2":"#000000"},{"team":"TB","name":"Tampa Bay Buccaneers","nickname":"Buccaneers","conf":"NFC","division":"NFC South","ovr":73,"off":70,"def":82,"pass":65,"run":82,"pdef":84,"rdef":75,"w":4,"l":8,"tie":0,"pf":263,"pa":259,"xw":6.11,"over":-2.109,"cw":2,"cl":6,"playoffs":0.1054,"c1":"#A71930","c2":"#322F2B"},{"team":"ARI","name":"Arizona Cardinals","nickname":"Cardinals","conf":"NFC","division":"NFC West","ovr":63,"off":66,"def":63,"pass":68,"run":76,"pdef":58,"rdef":75,"w":4,"l":9,"tie":0,"pf":247,"pa":388,"xw":3.32,"over":0.6806,"cw":3,"cl":1,"playoffs":0.0,"c1":"#97233F","c2":"#000000"},{"team":"LA","name":"Los Angeles Rams","nickname":"Rams","conf":"NFC","division":"NFC West","ovr":84,"off":80,"def":89,"pass":78,"run":85,"pdef":83,"rdef":89,"w":7,"l":5,"tie":0,"pf":284,"pa":217,"xw":7.85,"over":-0.8508,"cw":2,"cl":4,"playoffs":0.4007,"c1":"#003594","c2":"#FFD100"},{"team":"SF","name":"San Francisco 49ers","nickname":"49ers","conf":"NFC","division":"NFC West","ovr":89,"off":95,"def":81,"pass":94,"run":85,"pdef":78,"rdef":84,"w":11,"l":1,"tie":0,"pf":369,"pa":246,"xw":8.68,"over":2.3203,"cw":5,"cl":0,"playoffs":1.0,"c1":"#AA0000","c2":"#B3995D"},{"team":"SEA","name":"Seattle Seahawks","nickname":"Seahawks","conf":"NFC","division":"NFC West","ovr":84,"off":74,"def":87,"pass":78,"run":69,"pdef":85,"rdef":86,"w":7,"l":5,"tie":0,"pf":276,"pa":205,"xw":8.03,"over":-1.0311,"cw":3,"cl":4,"playoffs":0.491,"c1":"#002244","c2":"#69be28"}],"games":[[1,"SEA","NE",13,10,0.64],[1,"LA","SF",7,27,0.614],[1,"PIT","ATL",20,13,0.585],[1,"IND","BAL",23,41,0.468],[1,"HOU","BUF",31,36,0.554],[1,"CAR","CHI",37,59,0.428],[1,"JAX","CLE",34,10,0.763],[1,"DET","NO",31,30,0.674],[1,"TEN","NYJ",10,23,0.596],[1,"CIN","TB",33,27,0.56],[1,"LAC","ARI",14,26,0.725],[1,"MIN","GB",39,22,0.577],[1,"LV","MIA",27,13,0.433],[1,"PHI","WAS",24,22,0.727],[1,"NYG","DAL",28,20,0.563],[1,"KC","DEN",31,10,0.435],[2,"BUF","DET",41,31,0.66],[2,"ATL","CAR",3,34,0.665],[2,"HOU","CIN",6,20,0.667],[2,"TB","CLE",19,23,0.659],[2,"NYJ","GB",17,20,0.397],[2,"CHI","MIN",3,9,0.561],[2,"BAL","NO",17,24,0.731],[2,"TEN","PHI",20,24,0.256],[2,"NE","PIT",20,3,0.702],[2,"DEN","JAX",20,13,0.454],[2,"LAC","LV",14,26,0.685],[2,"SF","MIA",35,13,0.768],[2,"ARI","SEA",7,31,0.261],[2,"DAL","WAS",37,20,0.551],[2,"KC","IND",33,30,0.718],[2,"LA","NYG",28,6,0.705],[3,"GB","ATL",14,35,0.696],[3,"CLE","CAR",21,18,0.504],[3,"PIT","CIN",30,27,0.503],[3,"IND","HOU",19,17,0.416],[3,"MIA","KC",10,24,0.353],[3,"BUF","LAC",24,16,0.803],[3,"JAX","NE",35,6,0.539],[3,"DET","NYJ",31,24,0.759],[3,"WAS","SEA",33,31,0.228],[3,"NYG","TEN",12,7,0.675],[3,"SF","ARI",36,30,0.786],[3,"TB","MIN",16,23,0.387],[3,"DAL","BAL",31,34,0.357],[3,"NO","LV",27,35,0.647],[3,"DEN","LA",30,26,0.512],[3,"CHI","PHI",27,7,0.533],[4,"CLE","PIT",27,24,0.502],[4,"WAS","IND",13,30,0.503],[4,"NYG","ARI",36,24,0.608],[4,"HOU","DAL",30,34,0.668],[4,"TB","GB",14,17,0.515],[4,"CIN","JAX",17,22,0.433],[4,"PHI","LA",20,24,0.479],[4,"BUF","NE",26,29,0.676],[4,"CHI","NYJ",23,12,0.784],[4,"BAL","TEN",24,18,0.827],[4,"MIN","MIA",15,10,0.807],[4,"SF","DEN",24,14,0.645],[4,"LV","KC",27,30,0.407],[4,"SEA","LAC",30,23,0.828],[4,"CAR","DET",32,26,0.45],[4,"NO","ATL",24,45,0.55],[5,"DAL","TB",16,24,0.621],[5,"JAX","PHI",19,17,0.68],[5,"GB","CHI",31,7,0.424],[5,"MIA","CIN",24,31,0.382],[5,"NYJ","CLE",17,12,0.442],[5,"TEN","HOU",3,26,0.312],[5,"PIT","IND",34,22,0.608],[5,"NE","LV",45,17,0.724],[5,"NO","MIN",13,23,0.33],[5,"WAS","NYG",27,27,0.516],[5,"LAC","DEN",17,23,0.416],[5,"ARI","DET",21,45,0.392],[5,"SEA","SF",29,32,0.627],[5,"ATL","BAL",23,30,0.462],[5,"LA","BUF",34,37,0.56],[6,"DEN","SEA",17,14,0.468],[6,"JAX","HOU",31,34,0.629],[6,"CLE","BAL",13,10,0.359],[6,"PHI","CAR",14,25,0.536],[6,"ATL","CHI",23,31,0.514],[6,"NYG","NO",27,34,0.638],[6,"NE","NYJ",26,19,0.8],[6,"TB","PIT",19,26,0.52],[6,"IND","TEN",20,26,0.748],[6,"LA","ARI",16,18,0.817],[6,"LV","BUF",30,33,0.306],[6,"KC","LAC",22,6,0.792],[6,"GB","DAL",23,13,0.663],[6,"SF","WAS",23,17,0.825],[7,"CHI","NE",30,24,0.499],[7,"NO","PIT",10,16,0.366],[7,"BAL","CIN",13,35,0.591],[7,"TEN","CLE",24,27,0.399],[7,"MIN","IND",16,10,0.809],[7,"NYJ","MIA",25,28,0.571],[7,"HOU","NYG",21,27,0.721],[7,"ATL","SF",29,20,0.32],[7,"CAR","TB",13,43,0.659],[7,"ARI","DEN",16,30,0.309],[7,"DET","GB",20,17,0.627],[7,"LV","LA",21,35,0.366],[7,"SEA","KC",20,3,0.618],[7,"PHI","DAL",21,38,0.607],[8,"GB","CAR",27,19,0.669],[8,"DAL","ARI",30,33,0.689],[8,"TB","ATL",16,0,0.576],[8,"BUF","BAL",36,10,0.735],[8,"PIT","CLE",27,6,0.661],[8,"JAX","IND",42,7,0.825],[8,"NYJ","LV",33,38,0.558],[8,"DET","MIN",19,15,0.496],[8,"CIN","TEN",43,36,0.839],[8,"LA","LAC",24,9,0.755],[8,"DEN","KC",28,24,0.591],[8,"MIA","NE",19,24,0.276],[8,"WAS","PHI",27,10,0.603],[8,"SEA","CHI",17,34,0.657],[9,"BAL","JAX",10,33,0.353],[9,"ATL","CIN",17,34,0.351],[9,"NO","CLE",23,22,0.587],[9,"IND","DAL",23,27,0.491],[9,"CAR","DEN",21,26,0.382],[9,"MIA","DET",9,19,0.316],[9,"WAS","LA",13,20,0.344],[9,"PHI","NYG",11,19,0.428],[9,"KC","NYJ",35,12,0.789],[9,"LAC","HOU",22,44,0.336],[9,"SEA","ARI",17,3,0.797],[9,"NE","GB",27,45,0.618],[9,"SF","LV",38,17,0.839],[9,"CHI","TB",27,24,0.665],[9,"MIN","BUF",6,23,0.479],[10,"NYG","WAS",21,24,0.653],[10,"DET","NE",35,10,0.528],[10,"NYJ","BUF",12,31,0.174],[10,"NO","CAR",17,20,0.555],[10,"CLE","HOU",27,24,0.407],[10,"TEN","JAX",23,40,0.173],[10,"ATL","KC",13,35,0.365],[10,"IND","MIA",24,22,0.59],[10,"GB","MIN",10,30,0.629],[10,"ARI","LA",6,34,0.267],[10,"LV","SEA",13,21,0.279],[10,"DAL","SF",40,46,0.343],[10,"CIN","PIT",38,18,0.557],[10,"BAL","LAC",20,23,0.724],[11,"HOU","IND",26,3,0.756],[11,"KC","ARI",34,7,0.857],[11,"CAR","BAL",35,33,0.586],[11,"BUF","MIA",26,9,0.899],[11,"CHI","NO",21,13,0.818],[11,"PHI","PIT",19,16,0.415],[11,"DET","TB",31,21,0.658],[11,"DAL","TEN",51,30,0.749],[11,"LAC","NYJ",24,27,0.62],[11,"NYG","JAX",23,18,0.324],[11,"DEN","LV",38,24,0.844],[11,"SF","MIN",35,10,0.606],[11,"WAS","CIN",22,20,0.354],[12,"LA","GB",26,13,0.712],[12,"DET","CHI",35,39,0.604],[12,"DAL","PHI",38,39,0.677],[12,"BUF","KC",13,10,0.671],[12,"PIT","DEN",27,5,0.457],[12,"MIN","ATL",28,14,0.701],[12,"HOU","BAL",26,23,0.733],[12,"CIN","NO",19,9,0.785],[12,"IND","NYG",30,34,0.413],[12,"MIA","NYJ",12,23,0.559],[12,"JAX","TEN",37,20,0.909],[12,"LAC","NE",10,35,0.329],[12,"SF","SEA",20,17,0.608],[12,"ARI","WAS",17,27,0.406],[12,"CLE","LV",13,16,0.714],[12,"TB","CAR",20,38,0.608],[13,"LA","KC",10,17,0.63],[13,"CLE","CIN",27,10,0.357],[13,"ATL","DET",12,20,0.275],[13,"NO","GB",20,33,0.374],[13,"CHI","JAX",27,9,0.528],[13,"TB","LAC",20,12,0.712],[13,"NYG","SF",23,33,0.325],[13,"TEN","WAS",27,20,0.32],[13,"DEN","MIA",41,10,0.84],[13,"ARI","PHI",39,38,0.428],[13,"NE","BUF",26,24,0.338],[13,"MIN","CAR",30,17,0.646],[13,"PIT","HOU",13,10,0.567],[13,"SEA","DAL",36,10,0.72],[14,"NE","MIN",9,10,0.551],[14,"CLE","ATL",null,null,0.697],[14,"MIA","CHI",null,null,0.184],[14,"NYJ","DEN",null,null,0.344],[14,"WAS","HOU",null,null,0.434],[14,"PHI","IND",null,null,0.588],[14,"CIN","KC",null,null,0.441],[14,"CAR","NO",null,null,0.693],[14,"BAL","TB",null,null,0.577],[14,"DET","TEN",null,null,0.877],[14,"LV","LAC",null,null,0.681],[14,"SF","LA",null,null,0.639],[14,"SEA","NYG",null,null,0.745],[14,"GB","BUF",null,null,0.372],[14,"JAX","PIT",null,null,0.654],[15,"LAC","SF",null,null,0.149],[15,"PHI","SEA",null,null,0.273],[15,"BUF","CHI",null,null,0.636],[15,"WAS","ATL",null,null,0.656],[15,"PIT","BAL",null,null,0.711],[15,"CAR","CIN",null,null,0.457],[15,"NYG","CLE",null,null,0.573],[15,"TEN","IND",null,null,0.513],[15,"HOU","JAX",null,null,0.473],[15,"GB","MIA",null,null,0.821],[15,"TB","NO",null,null,0.68],[15,"ARI","NYJ",null,null,0.54],[15,"LA","DAL",null,null,0.749],[15,"LV","DEN",null,null,0.299],[15,"MIN","DET",null,null,0.531],[15,"KC","NE",null,null,0.68],[16,"PHI","HOU",null,null,0.382],[16,"CHI","GB",null,null,0.698],[16,"DEN","BUF",null,null,0.429],[16,"SEA","LA",null,null,0.58],[16,"NO","ARI",null,null,0.643],[16,"PIT","CAR",null,null,0.67],[16,"IND","CIN",null,null,0.297],[16,"BAL","CLE",null,null,0.513],[16,"MIA","LAC",null,null,0.526],[16,"NYJ","NE",null,null,0.364],[16,"ATL","TB",null,null,0.449],[16,"MIN","WAS",null,null,0.727],[16,"LV","TEN",null,null,0.658],[16,"KC","SF",null,null,0.467],[16,"DAL","JAX",null,null,0.342],[16,"DET","NYG",null,null,0.736],[17,"CIN","BAL",null,null,0.722],[17,"MIA","BUF",null,null,0.139],[17,"NE","DEN",null,null,0.494],[17,"CLE","IND",null,null,0.727],[17,"LAC","KC",null,null,0.192],[17,"TB","LA",null,null,0.342],[17,"NYJ","MIN",null,null,0.316],[17,"ATL","NO",null,null,0.567],[17,"DAL","NYG",null,null,0.534],[17,"TEN","PIT",null,null,0.257],[17,"CAR","SEA",null,null,0.352],[17,"JAX","WAS",null,null,0.776],[17,"ARI","LV",null,null,0.496],[17,"CHI","DET",null,null,0.61],[17,"SF","PHI",null,null,0.86],[17,"GB","HOU",null,null,0.551],[18,"CAR","ATL",null,null,0.695],[18,"MIN","CHI",null,null,0.489],[18,"CIN","CLE",null,null,0.692],[18,"WAS","DAL",null,null,0.563],[18,"GB","DET",null,null,0.453],[18,"IND","JAX",null,null,0.233],[18,"DEN","LAC",null,null,0.845],[18,"KC","LV",null,null,0.848],[18,"NE","MIA",null,null,0.824],[18,"BUF","NYJ",null,null,0.874],[18,"NYG","PHI",null,null,0.674],[18,"BAL","PIT",null,null,0.43],[18,"LA","SEA",null,null,0.566],[18,"ARI","SF",null,null,0.147],[18,"NO","TB",null,null,0.452],[18,"HOU","TEN",null,null,0.823]],"model":{"coef":{"home":0.11816658847680012,"logit_elo":0.5894070561665694,"epa_diff":2.742851200176277,"rest_diff":0.027167908258365556},"elo":{"BUF":1701.6,"MIA":1317.1,"NE":1566.1,"NYJ":1376.8,"BAL":1438.4,"CIN":1566.9,"CLE":1481.2,"PIT":1582.5,"HOU":1537.8,"IND":1369.2,"JAX":1609.1,"TEN":1314.2,"DEN":1622.9,"KC":1619.8,"LV":1410.8,"LAC":1341.5,"DAL":1446.3,"NYG":1492.1,"PHI":1417.9,"WAS":1451.2,"CHI":1677.7,"DET":1629.3,"GB":1548.4,"MIN":1626.0,"ATL":1398.2,"CAR":1476.0,"NO":1370.0,"TB":1457.7,"ARI":1351.1,"LA":1610.8,"SF":1702.0,"SEA":1649.5},"epa":{"BUF":0.1321,"MIA":-0.1397,"NE":0.0121,"NYJ":-0.0698,"BAL":-0.0321,"CIN":0.0543,"CLE":-0.0023,"PIT":0.0245,"HOU":0.0585,"IND":-0.1176,"JAX":0.1215,"TEN":-0.1329,"DEN":0.0335,"KC":0.1479,"LV":-0.1164,"LAC":-0.1352,"DAL":-0.0176,"NYG":-0.0113,"PHI":-0.0813,"WAS":-0.033,"CHI":0.0602,"DET":0.0895,"GB":0.0276,"MIN":0.0061,"ATL":-0.1012,"CAR":0.0006,"NO":-0.0617,"TB":0.0022,"ARI":-0.1513,"LA":0.1345,"SF":0.1576,"SEA":0.0916},"hfa_elo":48.0},"coach":[{"game":"2026_11_MIN_SF","week":11,"home":"SF","away":"MIN","off":"MIN","def":"SF","qtr":2,"time":"06:52","togo":3,"yl":30,"wp":0.307,"called":"fg","result_wpa":0.018,"desc":"(6:52) 16-W.Reichard 48 yard field goal is GOOD, Center-42-A.DePaola, Holder-19-B.Thorson.","hist":{"go":{"n":42,"wpa":0.0282,"se":0.0139,"conv":0.571},"fg":{"n":125,"wpa":-0.0012,"se":0.0053,"made":0.728}},"best":"go","score_off":7,"score_def":14,"to_off":3,"to_def":3,"fg_dist":48,"fg_prob":0.772,"drive_plays":11,"drive_yards":50,"drive_start":"MIN 25","roof":"outdoors","rec_off":"7-2","rec_def":"8-1","kicker":"W.Reichard","k_made":28,"k_att":33,"k_long":57},{"game":"2026_04_IND_WAS","week":4,"home":"WAS","away":"IND","off":"WAS","def":"IND","qtr":2,"time":"08:34","togo":1,"yl":54,"wp":0.757,"called":"go","result_wpa":-0.062,"desc":"(8:34) 32-C.Reynolds up the middle to WAS 46 for no gain (94-J.Tillery; 57-J.Carlies).","hist":{"go":{"n":40,"wpa":0.006,"se":0.0117,"conv":0.7},"punt":{"n":38,"wpa":-0.0218,"se":0.003}},"best":"go","score_off":6,"score_def":0,"to_off":2,"to_def":3,"fg_dist":72,"fg_prob":0.17,"drive_plays":3,"drive_yards":9,"drive_start":"WAS 37","roof":"outdoors","rec_off":"1-2","rec_def":"1-2","kicker":"D.Stevens","k_made":26,"k_att":30,"k_long":57},{"game":"2026_12_NYJ_MIA","week":12,"home":"MIA","away":"NYJ","off":"MIA","def":"NYJ","qtr":2,"time":"07:24","togo":5,"yl":39,"wp":0.502,"called":"go","result_wpa":-0.093,"desc":"(7:24) (Shotgun) 14-K.McCord sacked at NYJ 44 for -5 yards (31-D.Bailey).","hist":{"go":{"n":19,"wpa":-0.0347,"se":0.0213,"conv":0.263},"punt":{"n":20,"wpa":-0.0353,"se":0.0063},"fg":{"n":43,"wpa":0.0163,"se":0.0107,"made":0.791}},"best":"fg","score_off":0,"score_def":3,"to_off":3,"to_def":3,"fg_dist":57,"fg_prob":0.284,"drive_plays":6,"drive_yards":31,"drive_start":"MIA 30","roof":"outdoors","rec_off":"1-9","rec_def":"3-8","kicker":"Z.Gonzalez","k_made":6,"k_att":10,"k_long":53},{"game":"2026_08_NE_MIA","week":8,"home":"MIA","away":"NE","off":"MIA","def":"NE","qtr":2,"time":"09:33","togo":16,"yl":34,"wp":0.522,"called":"fg","result_wpa":0.063,"desc":"(9:33) 31-Z.Gonzalez 52 yard field goal is GOOD, Center-46-T.Addington, Holder-48-B.Pinion.","hist":{"punt":{"n":17,"wpa":-0.0176,"se":0.006},"fg":{"n":25,"wpa":0.0512,"se":0.0078,"made":0.92}},"best":"fg","score_off":3,"score_def":3,"to_off":3,"to_def":3,"fg_dist":52,"fg_prob":0.734,"drive_plays":12,"drive_yards":50,"drive_start":"MIA 11","roof":"outdoors","rec_off":"1-5","rec_def":"4-3","kicker":"Z.Gonzalez","k_made":6,"k_att":10,"k_long":53},{"game":"2026_01_ATL_PIT","week":1,"home":"PIT","away":"ATL","off":"ATL","def":"PIT","qtr":2,"time":"02:38","togo":12,"yl":36,"wp":0.296,"called":"fg","result_wpa":-0.061,"desc":"(2:38) 6-N.Folk 54 yard field goal is No Good, Wide Right, Center-49-L.McCullough, Holder-16-J.Bailey.","hist":{"punt":{"n":22,"wpa":-0.0092,"se":0.0062},"fg":{"n":39,"wpa":0.0171,"se":0.0103,"made":0.615}},"best":"fg","score_off":7,"score_def":13,"to_off":2,"to_def":2,"fg_dist":54,"fg_prob":0.689,"drive_plays":6,"drive_yards":19,"drive_start":"PIT 45","roof":"outdoors","rec_off":"0-0","rec_def":"0-0","kicker":"N.Folk","k_made":13,"k_att":18,"k_long":51},{"game":"2026_12_LV_CLE","week":12,"home":"CLE","away":"LV","off":"CLE","def":"LV","qtr":3,"time":"09:18","togo":1,"yl":48,"wp":0.524,"called":"punt","result_wpa":0.044,"desc":"(9:18) 13-C.Bojorquez punts 45 yards to LV 3, Center-50-R.Sunahara, downed by CLE-24-D.Thomas.","hist":{"go":{"n":89,"wpa":0.0483,"se":0.0076,"conv":0.73},"punt":{"n":35,"wpa":0.0018,"se":0.0046}},"best":"go","score_off":10,"score_def":10,"to_off":3,"to_def":3,"fg_dist":66,"fg_prob":0.215,"drive_plays":7,"drive_yards":32,"drive_start":"CLE 20","roof":"outdoors","rec_off":"6-4","rec_def":"4-7","kicker":"A.Szmyt","k_made":25,"k_att":28,"k_long":56},{"game":"2026_02_SEA_ARI","week":2,"home":"ARI","away":"SEA","off":"ARI","def":"SEA","qtr":2,"time":"12:17","togo":4,"yl":47,"wp":0.48,"called":"punt","result_wpa":0.046,"desc":"(12:17) 12-B.Gillikin punts 31 yards to SEA 16, Center-59-C.Kreiter, fair catch by 22-R.Shaheed.","hist":{"go":{"n":42,"wpa":0.0457,"se":0.0138,"conv":0.571},"punt":{"n":199,"wpa":0.0103,"se":0.0017}},"best":"go","score_off":7,"score_def":7,"to_off":2,"to_def":3,"fg_dist":65,"fg_prob":0.205,"drive_plays":3,"drive_yards":6,"drive_start":"ARI 47","roof":"closed","rec_off":"1-0","rec_def":"1-0","kicker":"C.Ryland","k_made":27,"k_att":29,"k_long":60},{"game":"2026_04_DEN_SF","week":4,"home":"SF","away":"DEN","off":"SF","def":"DEN","qtr":3,"time":"07:24","togo":1,"yl":19,"wp":0.622,"called":"go","result_wpa":0.058,"desc":"(7:24) (Shotgun) 26-K.Black up the middle to DEN 17 for 2 yards (22-B.Jones).","hist":{"go":{"n":51,"wpa":0.0187,"se":0.0103,"conv":0.725},"fg":{"n":22,"wpa":-0.0217,"se":0.0113,"made":0.818}},"best":"go","score_off":3,"score_def":3,"to_off":3,"to_def":3,"fg_dist":37,"fg_prob":0.49,"drive_plays":3,"drive_yards":9,"drive_start":"DEN 28","roof":"outdoors","rec_off":"3-0","rec_def":"2-1","kicker":"E.Pineiro","k_made":12,"k_att":16,"k_long":57},{"game":"2026_03_ATL_GB","week":3,"home":"GB","away":"ATL","off":"ATL","def":"GB","qtr":2,"time":"04:53","togo":2,"yl":26,"wp":0.506,"called":"fg","result_wpa":-0.003,"desc":"(4:53) 6-N.Folk 44 yard field goal is GOOD, Center-49-L.McCullough, Holder-16-J.Bailey.","hist":{"go":{"n":15,"wpa":0.0383,"se":0.0228,"conv":0.667},"fg":{"n":39,"wpa":-0.0124,"se":0.0082,"made":0.744}},"best":"go","score_off":7,"score_def":7,"to_off":3,"to_def":2,"fg_dist":44,"fg_prob":0.814,"drive_plays":7,"drive_yards":38,"drive_start":"ATL 36","roof":"outdoors","rec_off":"0-2","rec_def":"1-1","kicker":"N.Folk","k_made":13,"k_att":18,"k_long":51},{"game":"2026_07_CIN_BAL","week":7,"home":"BAL","away":"CIN","off":"CIN","def":"BAL","qtr":2,"time":"07:06","togo":3,"yl":54,"wp":0.203,"called":"punt","result_wpa":-0.017,"desc":"(7:06) 8-R.Rehkow punts 42 yards to BAL 12, Center-46-W.Wagner, fair catch by 10-L.Wester.","hist":{"go":{"n":20,"wpa":0.0222,"se":0.0127,"conv":0.6},"punt":{"n":89,"wpa":-0.0047,"se":0.0019}},"best":"go","score_off":0,"score_def":10,"to_off":3,"to_def":3,"fg_dist":72,"fg_prob":0.142,"drive_plays":6,"drive_yards":19,"drive_start":"CIN 27","roof":"outdoors","rec_off":"3-2","rec_def":"4-2","kicker":"E.McPherson","k_made":18,"k_att":19,"k_long":58},{"game":"2026_04_LA_PHI","week":4,"home":"PHI","away":"LA","off":"LA","def":"PHI","qtr":3,"time":"07:20","togo":7,"yl":29,"wp":0.159,"called":"fg","result_wpa":-0.049,"desc":"(7:20) 92-H.Mevis 48 yard field goal is No Good, Wide Left, Center-49-J.Cardona, Holder-42-E.Evans.","hist":{"go":{"n":15,"wpa":0.0036,"se":0.0117,"conv":0.333},"fg":{"n":81,"wpa":0.008,"se":0.0034,"made":0.827}},"best":"fg","score_off":10,"score_def":20,"to_off":3,"to_def":3,"fg_dist":47,"fg_prob":0.785,"drive_plays":9,"drive_yards":31,"drive_start":"LA 40","roof":"outdoors","rec_off":"1-2","rec_def":"2-1","kicker":"B.McManus","k_made":10,"k_att":11,"k_long":43},{"game":"2026_02_IND_KC","week":2,"home":"KC","away":"IND","off":"IND","def":"KC","qtr":3,"time":"05:48","togo":4,"yl":52,"wp":0.279,"called":"punt","result_wpa":0.013,"desc":"(5:48) 8-R.Sanchez punts 45 yards to KC 7, Center-46-L.Rhodes. 81-N.Remigio to KC 9 for 2 yards (29-C.Taylor-Britt).","hist":{"go":{"n":19,"wpa":0.0536,"se":0.0199,"conv":0.579},"punt":{"n":245,"wpa":-0.0001,"se":0.0014}},"best":"go","score_off":20,"score_def":24,"to_off":3,"to_def":3,"fg_dist":70,"fg_prob":0.184,"drive_plays":4,"drive_yards":21,"drive_start":"IND 27","roof":"outdoors","rec_off":"0-1","rec_def":"1-0","kicker":"S.Shrader","k_made":27,"k_att":31,"k_long":59},{"game":"2026_05_BUF_LA","week":5,"home":"LA","away":"BUF","off":"LA","def":"BUF","qtr":2,"time":"02:00","togo":9,"yl":43,"wp":0.347,"called":"punt","result_wpa":-0.041,"desc":"(2:00) 42-E.Evans punts 31 yards to BUF 12, Center-49-J.Cardona, fair catch by 19-G.Dortch.","hist":{"punt":{"n":119,"wpa":-0.0094,"se":0.0025},"fg":{"n":19,"wpa":0.0227,"se":0.0137,"made":0.684}},"best":"fg","score_off":7,"score_def":13,"to_off":2,"to_def":3,"fg_dist":61,"fg_prob":0.16,"drive_plays":8,"drive_yards":11,"drive_start":"LA 36","roof":"dome","rec_off":"2-2","rec_def":"3-1","kicker":"B.McManus","k_made":10,"k_att":11,"k_long":43},{"game":"2026_08_PHI_WAS","week":8,"home":"WAS","away":"PHI","off":"PHI","def":"WAS","qtr":3,"time":"10:18","togo":6,"yl":48,"wp":0.346,"called":"punt","result_wpa":-0.023,"desc":"(10:18) 10-B.Mann punts 44 yards to WAS 4, Center-41-R.Underwood, downed by PHI-83-J.Mundt.","hist":{"go":{"n":16,"wpa":0.0639,"se":0.0219,"conv":0.75},"punt":{"n":192,"wpa":-0.006,"se":0.0018}},"best":"go","score_off":10,"score_def":13,"to_off":3,"to_def":3,"fg_dist":66,"fg_prob":0.215,"drive_plays":7,"drive_yards":27,"drive_start":"PHI 25","roof":"outdoors","rec_off":"2-5","rec_def":"1-4-1","kicker":"J.Elliott","k_made":14,"k_att":15,"k_long":59},{"game":"2026_10_BUF_NYJ","week":10,"home":"NYJ","away":"BUF","off":"NYJ","def":"BUF","qtr":2,"time":"00:16","togo":4,"yl":9,"wp":0.37,"called":"fg","result_wpa":0.03,"desc":"(:16) 19-J.Sanders 27 yard field goal is GOOD, Center-42-T.Hennessy, Holder-14-A.McNamara. ** Injury Update: BUF-23-D.Alford has returned to the game.","hist":{"go":{"n":18,"wpa":-0.0415,"se":0.0192,"conv":0.167},"fg":{"n":177,"wpa":-0.0139,"se":0.0024,"made":0.983}},"best":"fg","score_off":3,"score_def":10,"to_off":1,"to_def":2,"fg_dist":27,"fg_prob":0.979,"drive_plays":9,"drive_yards":75,"drive_start":"NYJ 16","roof":"outdoors","rec_off":"2-7","rec_def":"7-1","kicker":"J.Sanders","k_made":30,"k_att":34,"k_long":54}],"lucky":{"group":"won 75%+ of 5 or more one-score games","team_seasons":97,"close_pct":0.8267,"close_pct_next":0.5147,"win":0.7314,"win_next":0.5406,"by_era":[{"era":"1999\u20132010","n":42,"close_pct_next":0.541,"win_change":-0.176},{"era":"2011\u20132019","n":36,"close_pct_next":0.492,"win_change":-0.207},{"era":"2021 on","n":14,"close_pct_next":0.491,"win_change":-0.212}]},"score":{"model":{"games":5446,"picked":5446,"right":3505,"accuracy":0.6436,"brier":0.2189,"brier_games":5474},"market":{"games":5446,"picked":5446,"right":3620,"accuracy":0.6647,"brier":0.2111,"brier_games":5474}},"net":{"ARI":{"1":0.2181,"2":-0.0448,"3":-0.0961,"4":-0.0898,"5":-0.1294,"6":-0.103,"7":-0.1158,"8":-0.0797,"9":-0.0895,"10":-0.1333,"11":-0.1567,"12":-0.1579,"13":-0.1469},"ATL":{"1":-0.0795,"2":-0.2616,"3":-0.0745,"4":0.0306,"5":0.004,"6":-0.0249,"7":-0.0116,"8":-0.0398,"9":-0.0581,"10":-0.0971,"12":-0.0965,"13":-0.1052},"BAL":{"1":0.3616,"2":0.1524,"3":0.1187,"4":0.1269,"5":0.1168,"6":0.0994,"7":0.0393,"8":-0.0035,"9":-0.03,"10":-0.035,"11":-0.0301,"12":-0.0249},"BUF":{"1":0.149,"2":0.1478,"3":0.1084,"4":0.0657,"5":0.0533,"6":0.0487,"8":0.0726,"9":0.0972,"10":0.1298,"11":0.1335,"12":0.1139,"13":0.101},"CAR":{"1":-0.2218,"2":0.0933,"3":0.0253,"4":0.0492,"6":0.0758,"7":0.0079,"8":-0.0237,"9":-0.026,"10":-0.0071,"11":-0.008,"12":0.0156,"13":-0.0007},"CHI":{"1":0.2218,"2":0.0816,"3":0.1487,"4":0.1535,"5":0.035,"6":0.06,"7":0.0479,"8":0.0698,"9":0.0651,"11":0.0682,"12":0.0619,"13":0.0797},"CIN":{"1":0.088,"2":0.1138,"3":0.1095,"4":0.0648,"5":0.0819,"7":0.1232,"8":0.1098,"9":0.1266,"10":0.1509,"11":0.1346,"12":0.1333,"13":0.1008},"CLE":{"1":-0.4013,"2":-0.1003,"3":-0.0239,"4":-0.0197,"5":-0.0397,"6":-0.0337,"7":0.0021,"8":-0.0368,"9":-0.036,"10":-0.0282,"12":-0.0165,"13":0.0027},"DAL":{"1":-0.0879,"2":0.0482,"3":0.0053,"4":0.0075,"5":-0.0175,"6":-0.0356,"7":0.0074,"8":-0.0128,"9":0.0089,"10":-0.0127,"11":0.0165,"12":0.0178,"13":-0.0103},"DEN":{"1":-0.4166,"2":-0.1336,"3":-0.0647,"4":-0.0614,"5":-0.0224,"6":-0.0181,"7":0.0112,"8":0.0108,"9":0.0167,"11":0.0297,"12":0.0029,"13":0.0328},"DET":{"1":-0.0385,"2":-0.0678,"3":-0.025,"4":-0.0471,"5":0.0155,"7":0.0093,"8":0.0047,"9":0.0213,"10":0.0548,"11":0.0664,"12":0.0563,"13":0.0676},"GB":{"1":-0.2146,"2":-0.1257,"3":-0.1747,"4":-0.121,"5":-0.0088,"6":0.0127,"7":0.0132,"8":0.0387,"9":0.0679,"10":0.039,"12":0.0235,"13":0.0332},"HOU":{"1":-0.149,"2":-0.1294,"3":-0.0639,"4":-0.0694,"5":0.0209,"6":0.0308,"7":-0.003,"9":0.0484,"10":0.0384,"11":0.0636,"12":0.0547,"13":0.0513},"IND":{"1":-0.3616,"2":-0.1566,"3":-0.1374,"4":-0.0697,"5":-0.097,"6":-0.0878,"7":-0.0794,"8":-0.133,"9":-0.1407,"10":-0.1342,"11":-0.1513,"12":-0.1456},"JAX":{"1":0.4013,"2":0.1234,"3":0.2212,"4":0.177,"5":0.156,"6":0.1144,"8":0.1742,"9":0.1846,"10":0.196,"11":0.1735,"12":0.1726,"13":0.1366},"KC":{"1":0.4166,"2":0.1732,"3":0.2041,"4":0.158,"6":0.1891,"7":0.1264,"8":0.1115,"9":0.1495,"10":0.1817,"11":0.2033,"12":0.1935,"13":0.19},"LA":{"1":-0.3084,"2":0.0765,"3":0.0313,"4":0.0807,"5":0.0656,"6":0.0529,"7":0.0826,"8":0.1066,"9":0.1095,"10":0.1541,"12":0.1538,"13":0.1283},"LAC":{"1":-0.2181,"2":-0.2202,"3":-0.1579,"4":-0.1253,"5":-0.1297,"6":-0.1589,"8":-0.1746,"9":-0.2032,"10":-0.1742,"11":-0.1653,"12":-0.1872,"13":-0.1823},"LV":{"1":0.1596,"2":0.1821,"3":0.1723,"4":0.1229,"5":0.0254,"6":0.017,"7":-0.024,"8":-0.0151,"9":-0.0511,"10":-0.0696,"11":-0.0766,"12":-0.0783},"MIA":{"1":-0.1596,"2":-0.2236,"3":-0.2371,"4":-0.2005,"5":-0.1889,"7":-0.1425,"8":-0.14,"9":-0.1431,"10":-0.1176,"11":-0.1254,"12":-0.1302,"13":-0.1514},"MIN":{"1":0.2146,"2":0.1348,"3":0.0895,"4":0.1067,"5":0.11,"7":0.0956,"8":0.0747,"9":0.0158,"10":0.0436,"11":0.0029,"12":0.0106,"13":0.0286,"14":0.034},"NE":{"1":-0.0787,"2":0.0848,"3":-0.0774,"4":-0.032,"5":0.047,"6":0.0529,"7":0.0419,"8":0.0517,"9":0.0109,"10":-0.0255,"12":0.0158,"13":0.0189,"14":0.0104},"NO":{"1":0.0385,"2":0.037,"3":-0.0294,"4":-0.1141,"5":-0.0991,"6":-0.0813,"7":-0.0777,"9":-0.0632,"10":-0.0723,"11":-0.0723,"12":-0.0754,"13":-0.0807},"NYG":{"1":0.0879,"2":-0.1838,"3":-0.1289,"4":-0.067,"5":-0.0443,"6":-0.0351,"7":-0.0016,"9":0.016,"10":0.0162,"11":0.0162,"12":0.0213,"13":-0.0033},"NYJ":{"1":0.2333,"2":0.1339,"3":0.0539,"4":0.0013,"5":0.0185,"6":0.0017,"7":-0.0071,"8":-0.011,"9":-0.0581,"10":-0.0914,"11":-0.0768,"12":-0.055},"PHI":{"1":-0.0185,"2":-0.0145,"3":-0.1014,"4":-0.1326,"5":-0.1237,"6":-0.1351,"7":-0.1513,"8":-0.1549,"9":-0.1524,"11":-0.1395,"12":-0.1316,"13":-0.1212},"PIT":{"1":0.0795,"2":-0.0561,"3":-0.0786,"4":-0.056,"5":-0.005,"6":0.0209,"7":0.0248,"8":0.0603,"10":0.015,"11":0.0141,"12":0.0361,"13":0.0318},"SEA":{"1":0.0787,"2":0.2077,"3":0.1344,"4":0.1086,"5":0.034,"6":0.0285,"7":0.0558,"8":0.0193,"9":0.0377,"10":0.0572,"12":0.0461,"13":0.0755},"SF":{"1":0.3084,"2":0.3125,"3":0.2791,"4":0.2218,"5":0.2233,"6":0.2058,"7":0.1664,"9":0.1902,"10":0.1905,"11":0.2129,"12":0.1985,"13":0.2055},"TB":{"1":-0.088,"2":-0.1259,"3":-0.09,"4":-0.0817,"5":-0.0341,"6":-0.0497,"7":0.0109,"8":0.0394,"9":0.0398,"11":0.0192,"12":-0.0083,"13":0.0018},"TEN":{"1":-0.2333,"2":-0.1044,"3":-0.0694,"4":-0.0882,"5":-0.1544,"6":-0.1263,"7":-0.1355,"8":-0.1174,"10":-0.1344,"11":-0.1499,"12":-0.1513,"13":-0.1301},"WAS":{"1":0.0185,"2":-0.0788,"3":-0.0477,"4":-0.0656,"5":-0.0598,"6":-0.0692,"8":-0.0349,"9":-0.0466,"10":-0.0438,"11":-0.0371,"12":-0.0194,"13":-0.0272}}}</script>
+<script>
+{
+const D = JSON.parse(document.getElementById('data').textContent);
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const T = Object.fromEntries(D.teams.map(t => [t.team, t]));
+const pct = p => Math.round(p * 100) + '%';
+const badge = t => `<span class="badge" style="--b1:${esc(t.c1)};--b2:${esc(t.c2)}" aria-hidden="true">${esc(t.team)}</span>`;
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+$('#asof').textContent = MON[+D.meta.last_game_date.slice(5, 7) - 1] + ' ' + (+D.meta.last_game_date.slice(8, 10));
+const played = D.games.filter(g => g[3] != null), maxWk = Math.max(...played.map(g => g[0]));
+
+// ---------- favourite team theming (one viewer's convenience: localStorage)
+const lum = hex => { const n = parseInt(hex.slice(1), 16), c = [n >> 16, n >> 8 & 255, n & 255].map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+let fav = ''; try { fav = localStorage.getItem('log-fav') || ''; } catch (e) {}
+const favSel = $('#fav');
+favSel.innerHTML += D.teams.slice().sort((a, b) => a.name.localeCompare(b.name)).map(t => `<option value="${t.team}">${esc(t.name)}</option>`).join('');
+const band = document.createElement('div'); band.className = 'teamband'; $('.top').after(band);
+function theme() {
+  const r = document.documentElement.style, t = T[fav];
+  favSel.value = fav;
+  if (!t) { r.removeProperty('--accent'); r.removeProperty('--t1'); r.removeProperty('--t2'); band.classList.remove('on'); }
+  else {
+    const acc = [t.c2, t.c1, '#ffc83d'].find(c => lum(c) > .18) || '#ffc83d';   // readable on the dark ground
+    r.setProperty('--accent', acc); r.setProperty('--t1', t.c1); r.setProperty('--t2', t.c2);
+    const s = sim(D.games, {}, 1500)[t.team];
+    band.innerHTML = `${badge(t)}<div><b>${esc(t.name)}</b><br><span>${t.w}-${t.l}${t.tie ? '-' + t.tie : ''} · ${t.over >= 0 ? '+' : ''}${t.over.toFixed(1)} wins vs scoring · playoff chance ${pct(s.po)}</span></div>`;
+    band.classList.add('on');
+    showCard(t.team);
+    if (t.conf !== conf) setConf(t.conf);
+  }
+  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('fav', c.dataset.t === fav));
+}
+favSel.addEventListener('change', () => { fav = favSel.value; try { localStorage.setItem('log-fav', fav); } catch (e) {} theme(); });
+
+// ---------- the field
+const pitch = $('#pitch'), wk = $('#wk');
+wk.max = maxWk; wk.value = maxWk;
+let lines = '';
+for (let y = 10; y <= 90; y += 10) { const x = 8.333 + y / 100 * 83.333; lines += `<div class="yl" style="left:${x}%"></div>`; if (y % 20 === 0 || y === 50) { const n = y <= 50 ? y : 100 - y; lines += `<div class="ynum" style="left:${x}%">${n}</div><div class="ynum t" style="left:${x}%">${n}</div>`; } }
+pitch.innerHTML = `<div class="ez l"><span>UNLUCKY</span></div><div class="ez r"><span>LUCKY</span></div>${lines}<div class="q tl">GOOD,<br>UNLUCKY</div><div class="q tr">GOOD<br>&amp; LUCKY</div><div class="q bl">NOT GOOD,<br>UNLUCKY</div><div class="q br">LUCKY,<br>NOT GOOD</div><div class="side t">▲ Plays better (points added per play)</div><div class="side b">▼ Plays worse</div><div class="mid"></div>` + D.teams.map(t => `<button class="chip" type="button" data-t="${t.team}">${t.team}</button>`).join('');
+const divs = [...new Set(D.teams.map(t => t.division))];
+function standingsThrough(w) {
+  const s = Object.fromEntries(D.teams.map(t => [t.team, { w: 0, l: 0, t: 0, pf: 0, pa: 0, g: 0 }]));
+  for (const g of played) if (g[0] <= w) {
+    const [, h, a, hs, as] = g, H = s[h], A = s[a];
+    H.pf += hs; H.pa += as; A.pf += as; A.pa += hs; H.g++; A.g++;
+    if (hs > as) { H.w++; A.l++; } else if (hs < as) { A.w++; H.l++; } else { H.t++; A.t++; }
+  }
+  for (const k in s) { const x = s[k], e = 2.37; x.xw = x.g ? x.g * x.pf ** e / (x.pf ** e + x.pa ** e) : 0; x.over = x.w + x.t / 2 - x.xw; }
+  return s;
+}
+const netAt = (t, w) => { const r = D.net[t] || {}; let v = 0; for (const k in r) if (+k <= w) v = r[k]; return v; };
+const GOOD = 0.25;   // net EPA per play that reaches the sideline
+function verdict(over, net) {
+  const lucky = over >= 0.75, unlucky = over <= -0.75, good = net >= 0.05, bad = net <= -0.05;
+  if (good && unlucky) return ['Good, and better than its record', 'ul'];
+  if (good && lucky) return ['Good, and a little lucky too', 'lk'];
+  if (good) return ['Good, and its record is about right', ''];
+  if (bad && lucky) return ['Lucky: record is better than its play', 'lk'];
+  if (bad && unlucky) return ['Struggling, and unlucky on top', 'ul'];
+  if (bad) return ['Struggling, and its record shows it', ''];
+  if (lucky) return ['Average play, lucky record', 'lk'];
+  if (unlucky) return ['Average play, unlucky record', 'ul'];
+  return ['Average, and its record is about right', ''];
+}
+function drawField() {
+  const w = +wk.value, s = standingsThrough(w);
+  $('#wkl').textContent = w;
+  const W = pitch.clientWidth, H = pitch.clientHeight;
+  const pts = D.teams.map(t => {
+    const over = s[t.team].over, net = netAt(t.team, w);
+    return { t: t.team, over, net, x: 8.333 + (50 + Math.max(-2.6, Math.min(2.6, over)) / 2.5 * 50) * .83333, y: 50 - Math.max(-1, Math.min(1, net / GOOD)) * 42 };
+  });
+  // nudge overlapping chips apart (in pixels), only vertically so the luck position stays exact
+  for (let it = 0; it < 40; it++) for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
+    const a = pts[i], b = pts[j], dx = Math.abs(a.x - b.x) / 100 * W, dy = (a.y - b.y) / 100 * H;
+    if (dx < 44 && Math.abs(dy) < 24) { const push = (24 - Math.abs(dy)) / 2 / H * 100 * (dy >= 0 ? 1 : -1) || .8; a.y = Math.max(5, Math.min(95, a.y + push)); b.y = Math.max(5, Math.min(95, b.y - push)); }
+  }
+  for (const o of pts) {
+    const el = pitch.querySelector(`[data-t="${o.t}"]`);
+    el.style.left = o.x + '%'; el.style.top = o.y + '%';
+    el.className = 'chip' + (o.over >= .75 ? ' lk' : o.over <= -.75 ? ' ul' : '') + (o.t === sel ? ' on' : '') + (o.t === fav ? ' fav' : '');
+    el.title = `${T[o.t].name}, through Week ${w}: ${s[o.t].w}-${s[o.t].l}${s[o.t].t ? '-' + s[o.t].t : ''}, ${o.over >= 0 ? '+' : ''}${o.over.toFixed(1)} wins vs scoring, ${o.net >= 0 ? '+' : ''}${o.net.toFixed(2)} points per play. ${verdict(o.over, o.net)[0]}.`;
+  }
+  const groups = [['Better than their record', p => p.net >= .05 && p.over <= -.75], ['Records ahead of their play', p => p.net < .05 && p.over >= .75]];
+  $('#vlist').innerHTML = groups.map(([h, f]) => { const g = pts.filter(f).sort((a, b) => Math.abs(b.over) - Math.abs(a.over)); return `<div><h3>${h}</h3><p class="dim sm">${g.length ? g.map(p => `<button class="lnk" type="button" data-t="${p.t}">${esc(T[p.t].nickname)}</button> ${s[p.t].w}-${s[p.t].l}`).join(' · ') : 'None right now.'}</p></div>`; }).join('');
+}
+new ResizeObserver(() => drawField()).observe(pitch);
+let sel = 'SF';
+function attr(label, v) { return `<div class="attr"><span>${label}</span><span class="v">${v}</span><span class="bar"><i style="width:${(v - 40) / 59 * 100}%;background:var(--accent)"></i></span></div>`; }
+function cardHTML(t, w) {
+  if (w != null && w < maxWk) { const s = standingsThrough(w)[t.team]; t = { ...t, w: s.w, l: s.l, tie: s.t, over: s.over, xw: s.xw, cw: s.cw ?? t.cw, cl: s.cl ?? t.cl, partial: w }; }
+  const lk = t.over >= 1 ? '<span class="tag lk">Winning more than scoring predicts</span>' : t.over <= -1 ? '<span class="tag ul">Winning less than scoring predicts</span>' : '<span class="tag">Record matches scoring</span>';
+  return `<div class="chead"><div>${badge(t)}<div class="tname" style="margin-top:8px">${esc(t.name)}</div><div class="rec">${t.w}-${t.l}${t.tie ? '-' + t.tie : ''}${t.partial ? ` through Week ${t.partial}` : ''} · ${esc(t.division)}</div></div><div class="ovr">${t.ovr}<small>Overall</small></div></div>
+  <div class="attrs">${attr('Offense', t.off)}${attr('Defense', t.def)}${attr('Passing', t.pass)}${attr('Running', t.run)}${attr('Pass defense', t.pdef)}${attr('Run defense', t.rdef)}</div>
+  <p style="margin:0 0 8px;font-weight:700">${esc(verdict(t.over, netAt(t.team, t.partial ?? 99))[0])}</p><div class="tags">${lk}${t.partial ? '' : `<span class="tag">One-score games ${t.cw}-${t.cl}</span>`}<span class="tag">Scoring predicts ${t.xw.toFixed(1)} wins</span></div>`;
+}
+function showCard(code) {
+  sel = code; const t = T[code];
+  $('#tcard').innerHTML = cardHTML(t, +wk.value) + (+wk.value < maxWk ? '<p class="dim sm">Ratings are as of today; record and luck are as of the week shown.</p>' : '') + `<div class="ctrl"><button class="btn go" type="button" id="toMatch">Put in a matchup</button><button class="btn" type="button" id="toFav">Make my team</button></div>`;
+  $('#toMatch').onclick = () => { $('#ma').value = $('#mh').value === code ? $('#ma').value : $('#mh').value; $('#mh').value = code; drawMatch(); location.hash = 'matchup'; };
+  $('#toFav').onclick = () => { favSel.value = code; favSel.dispatchEvent(new Event('change')); };
+  drawField();
+}
+pitch.addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) showCard(c.dataset.t); });
+document.addEventListener('click', e => { const c = e.target.closest('.lnk'); if (c) showCard(c.dataset.t); });
+wk.addEventListener('input', () => { drawField(); if (sel) $('#tcard').firstChild && showCardOnly(sel); });
+function showCardOnly(code) { const t = T[code]; const keep = $('#tcard .ctrl'); $('#tcard').innerHTML = cardHTML(t, +wk.value) + (+wk.value < maxWk ? '<p class="dim sm">Ratings are as of today; record and luck are as of the week shown.</p>' : ''); if (keep) $('#tcard').append(keep); }
+let timer = null;
+$('#play').onclick = () => {
+  if (timer) { clearInterval(timer); timer = null; $('#play').textContent = '▶ Replay the season'; return; }
+  wk.value = 2; drawField(); $('#play').textContent = '❚❚ Pause';
+  timer = setInterval(() => { if (+wk.value >= maxWk) { clearInterval(timer); timer = null; $('#play').textContent = '▶ Replay the season'; return; } wk.value = +wk.value + 1; drawField(); }, 800);
+};
+
+// ---------- matchup
+const M = D.model;
+let neutral = false;
+function prob(h, a) {
+  const dr = M.elo[h] + (neutral ? 0 : M.hfa_elo) - M.elo[a], pe = 1 / (1 + 10 ** (-dr / 400)), c = M.coef;
+  // a hypothetical game on equal rest (the playoff race uses each scheduled game's real rest)
+  const z = (neutral ? 0 : c.home) + c.logit_elo * Math.log(pe / (1 - pe)) + c.epa_diff * (M.epa[h] - M.epa[a]);
+  return 1 / (1 + Math.exp(-z));
+}
+const opts = D.teams.slice().sort((a, b) => a.name.localeCompare(b.name)).map(t => `<option value="${t.team}">${esc(t.name)}</option>`).join('');
+$('#mh').innerHTML = opts; $('#ma').innerHTML = opts; $('#mh').value = 'SEA'; $('#ma').value = 'SF';
+function drawMatch() {
+  const h = T[$('#mh').value], a = T[$('#ma').value], p = prob(h.team, a.team);
+  $('#cardH').innerHTML = cardHTML(h); $('#cardA').innerHTML = cardHTML(a);
+  $('#ph').textContent = `${h.team} ${pct(p)}`; $('#pa').textContent = `${pct(1 - p)} ${a.team}`;
+  const fp = Math.max(p, 1 - p), fav_ = p >= .5 ? h : a;
+  $('#mtxt').textContent = h.team === a.team ? 'Pick two different teams.' : Math.abs(p - .5) < .03 ? 'A coin flip.' : `${fav_.name} win about ${Math.round(fp * 10)} times in 10${neutral ? ' on a neutral field' : ''}, if both teams had the same rest.`;
+  $('#sim').disabled = h.team === a.team;
+  $('#simout').innerHTML = '';
+  // each side in its own team's colours, clashing at a seam that leans toward the favourite
+  const seam = 50 + (p - .5) * 40, mb = $('#matchup');
+  mb.style.background = `linear-gradient(100deg, color-mix(in srgb,${h.c1} 70%,#050806) 0%, color-mix(in srgb,${h.c1} 45%,#050806) ${seam - 8}%, ${h.c2} ${seam - .6}%, #050806 ${seam}%, ${a.c2} ${seam + .6}%, color-mix(in srgb,${a.c1} 45%,#050806) ${seam + 8}%, color-mix(in srgb,${a.c1} 70%,#050806) 100%)`;
+  const row = (lb, x, y) => `<div class="cmprow"><div class="a"><span class="bar" style="max-width:220px"><i style="width:${(x - 40) / 59 * 100}%;background:${esc(h.c1 === '#000000' ? h.c2 : h.c1)}"></i></span>&nbsp;<b>${x}</b></div><div class="lb">${lb}</div><div style="display:flex;align-items:center;gap:6px"><b>${y}</b><span class="bar" style="flex:1;max-width:220px"><i style="width:${(y - 40) / 59 * 100}%;background:${esc(a.c1 === '#000000' ? a.c2 : a.c1)}"></i></span></div></div>`;
+  $('#cmp').innerHTML = `<h3 style="text-align:center;margin-top:18px">Where the edges are</h3>` + row(`${h.team} pass vs ${a.team} pass D`, h.pass, a.pdef) + row(`${h.team} run vs ${a.team} run D`, h.run, a.rdef) + row(`${h.team} pass D vs ${a.team} pass`, h.pdef, a.pass) + row(`${h.team} run D vs ${a.team} run`, h.rdef, a.run);
+}
+['#mh', '#ma'].forEach(s => $(s).addEventListener('change', drawMatch));
+const setV = n => { neutral = n; $('#vh').setAttribute('aria-pressed', !n); $('#vn').setAttribute('aria-pressed', n); drawMatch(); };
+$('#vh').onclick = () => setV(false); $('#vn').onclick = () => setV(true);
+const randn = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+function probit(p) { let lo = -6, hi = 6; for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2, c = .5 * (1 + erf(m / Math.SQRT2)); c < p ? lo = m : hi = m; } return (lo + hi) / 2; }
+function erf(x) { const t = 1 / (1 + .3275911 * Math.abs(x)), y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - .284496736) * t + .254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; }
+$('#sim').onclick = () => {
+  const h = T[$('#mh').value], a = T[$('#ma').value], p = prob(h.team, a.team);
+  const gH = h.w + h.l + h.tie, gA = a.w + a.l + a.tie, mu = 13.5 * probit(p), tot = (h.pf / gH + a.pa / gA + a.pf / gA + h.pa / gH) / 2;
+  const bins = Array(29).fill(0); let hw = 0; const finals = {};
+  for (let i = 0; i < 1000; i++) {
+    let m = Math.round(mu + 13.5 * randn()); if (m === 0) { i--; continue; }   // NFL ties are rare: redraw
+    const T_ = Math.max(Math.abs(m) + 3, Math.round(tot + 10 * randn())), hs = Math.round((T_ + m) / 2), as = hs - m;
+    if (m > 0) hw++; bins[m > 0 ? Math.max(0, 13 - Math.min(13, Math.floor((m - 1) / 2.5))) : 15 + Math.min(13, Math.floor((-m - 1) / 2.5))]++;
+    if (Math.abs(m) <= 8) finals.one = (finals.one || 0) + 1; if (Math.abs(m) >= 14) finals.big = (finals.big || 0) + 1;
+  }
+  const bright = t => [t.c1, t.c2, '#ffc83d'].find(c => lum(c) > .1) || '#ffc83d', hc = bright(h), ac = bright(a) === bright(h) ? '#cfd8d2' : bright(a);
+  const mx = Math.max(...bins);
+  $('#simout').innerHTML = `<div class="hist" aria-label="Simulated final margins">${bins.map((b, i) => `<i style="height:${b / mx * 100}%;background:${i < 14 ? hc : i > 14 ? ac : 'transparent'}"></i>`).join('')}</div>
+  <div class="dim sm" style="display:flex;justify-content:space-between"><span>${esc(h.team)} by 35</span><span>|</span><span>${esc(a.team)} by 35</span></div>
+  <p class="sm" style="margin-top:8px"><b>${esc(h.team)} won ${hw} of 1,000.</b> ${finals.one || 0} were one-score games (8 points or less); ${finals.big || 0} were won by 14 or more.</p>
+  <p class="dim sm">Ties are left out. Scores are illustrative: margins drawn around our win chance (spread of 13.5 points, typical for the NFL), totals from each team's scoring this season.</p>`;
+};
+
+// ---------- you're the coach
+let si = 0, mine = 0, done = 0;
+const name = { go: 'Go for it', punt: 'Punt', fg: 'Kick a field goal' };
+const ord = n => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
+function spot(s) { return s.yl > 50 ? `own ${100 - s.yl}` : s.yl === 50 ? 'midfield' : `${s.def} ${s.yl}`; }
+function drawSit() {
+  const s = D.coach[si], o = T[s.off], df = T[s.def], x = 100 - s.yl;   // x = yards from the offense's own goal line
+  const fx = y => 8.333 + y * .83333, fd = Math.min(100, x + s.togo);
+  const dots = n => [0, 1, 2].map(i => `<i class="to${i < n ? ' on' : ''}"></i>`).join('');
+  const lead = s.score_off - s.score_def, leadTxt = lead > 0 ? `${esc(o.nickname)} lead by ${lead}` : lead < 0 ? `${esc(o.nickname)} trail by ${-lead}` : 'Tied';
+  const nums = [10, 20, 30, 40, 50, 60, 70, 80, 90].map(y => `<span class="fn" style="left:${fx(y)}%">${y <= 50 ? y : 100 - y}</span><span class="fl" style="left:${fx(y)}%"></span>`).join('');
+  const start = s.drive_plays ? Math.max(0, x - s.drive_yards) : null;
+  const goConv = s.hist.go && s.hist.go.conv != null ? pct(s.hist.go.conv) : null;
+  $('#sit').innerHTML = `
+  <div class="sb">
+    <div class="sbt">${badge(o)}<div><b>${esc(o.nickname)}</b><small>${esc(s.rec_off)} · ball</small><span class="tos" aria-label="${s.to_off} timeouts">${dots(s.to_off)}</span></div><span class="sc">${s.score_off}</span></div>
+    <div class="sbm"><b>${ord(s.qtr)}</b><span>${esc(s.time)}</span><small>Week ${s.week}${s.home === s.off ? ', at home' : ', on the road'}</small></div>
+    <div class="sbt r"><span class="sc">${s.score_def}</span><div><b>${esc(df.nickname)}</b><small>${esc(s.rec_def)}</small><span class="tos" aria-label="${s.to_def} timeouts">${dots(s.to_def)}</span></div>${badge(df)}</div>
+  </div>
+  <div class="dd"><b>4th &amp; ${s.togo}</b> at the ${spot(s)} · ${leadTxt} · ${esc(o.nickname)} win chance <b>${pct(s.wp)}</b></div>
+  <div class="mini2" aria-label="Field position">
+    <div class="ez2" style="left:0;background:${esc(o.c1)}"></div><div class="ez2" style="right:0;background:${esc(df.c1)}"></div>${nums}
+    ${start != null ? `<div class="drv" style="left:${fx(start)}%;width:${(x - start) * .83333}%"></div>` : ''}
+    <div class="los" style="left:${fx(x)}%"></div><div class="fdm" style="left:${fx(fd)}%"></div><div class="ball" style="left:${fx(x)}%"></div>
+    <div class="dir">${esc(o.team)} driving →</div>
+  </div>
+  <div class="facts">
+    <div><span>This drive</span><b>${s.drive_plays} plays, ${s.drive_yards} yards</b></div>
+    <div><span>Field goal try</span><b>${s.fg_dist} yards${s.fg_prob != null ? `, about ${pct(s.fg_prob)} to make` : ''}</b></div>
+    <div><span>Kicker, 2026 so far (includes later games)</span><b>${esc(s.kicker)} ${s.k_made} of ${s.k_att}${s.k_long ? `, long ${s.k_long}` : ''}</b></div>
+    <div><span>Going for it here</span><b>${goConv ? `converted ${goConv} in similar spots` : 'rarely tried'}</b></div>
+    <div><span>${esc(o.team)} offense vs ${esc(df.team)} defense (2026 ratings)</span><b>${o.off} vs ${df.def}</b></div>
+    <div><span>Stadium</span><b>${s.roof === 'outdoors' ? 'Outdoors' : s.roof === 'dome' ? 'Dome' : s.roof ? 'Roof ' + esc(s.roof) : 'Unknown'}</b></div>
+  </div>
+  <div class="choices">${Object.keys(name).filter(k => s.hist[k]).map(k => `<button class="btn" type="button" data-c="${k}">${name[k]}</button>`).join('')}</div>
+  <p class="dim sm">Situation ${si + 1} of ${D.coach.length}${done ? ` · you've matched the historically better call ${mine} of ${done} times` : ''}. Field goal make chance and win chance are the nflverse models; ratings are ours.</p>`;
+  $('#res').innerHTML = '<h3>Make your call</h3><p class="dim">How the same call has gone in similar spots (same distance, field position within 6 yards, win chance within 12 points, the same score situation, and in the 4th quarter within 3 minutes on the clock) shows here.</p>';
+  document.querySelectorAll('#sit [data-c]').forEach(b => b.onclick = () => call(b.dataset.c));
+}
+function call(c) {
+  const s = D.coach[si], H = s.hist, keys = Object.keys(name).filter(k => H[k]), mx = Math.max(...keys.map(k => Math.abs(H[k].wpa)), .03);
+  // too close to grade when the gap between the top two calls is within the range chance could produce
+  const top2 = keys.slice().sort((p, q) => H[q].wpa - H[p].wpa), a_ = H[top2[0]], b_ = H[top2[1]];
+  const tooClose = !b_ || a_.wpa - b_.wpa < 1.96 * Math.sqrt((a_.se || 0) ** 2 + (b_.se || 0) ** 2);
+  if (!tooClose) { done++; if (c === s.best) mine++; }
+  const rows = keys.map(k => { const v = H[k].wpa, w = Math.abs(v) / mx * 50; return `<div class="orow"><b>${name[k]}</b><div class="obar"><span class="zero"></span><i style="left:${v >= 0 ? 50 : 50 - w}%;width:${w}%;background:${v >= 0 ? 'var(--luck)' : 'var(--unl)'}"></i></div><span class="sm">${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(1)} pts</span></div>`; }).join('');
+  const extra = H.go && H.go.conv != null ? `Teams that went for it converted ${pct(H.go.conv)} of the time. ` : '';
+  const close = tooClose;
+  $('#res').innerHTML = `<h3>${close ? 'Too close to grade: history can\'t separate these calls (not scored).' : c === s.best ? 'History agrees with you.' : `History leans ${name[s.best].toLowerCase()}.`}</h3>
+  <p class="dim sm">Average change in win chance after each call, in similar spots since 2015 (${keys.map(k => `${name[k].toLowerCase()}: ${H[k].n} plays`).join(', ')}).</p>
+  <div class="out">${rows}</div><p class="sm" style="margin-top:10px">${extra}The real coach chose to <b>${name[s.called].toLowerCase()}</b>: ${esc(s.desc.replace(/^\(\d+:\d+\)\s*/, ''))} Win chance ${s.result_wpa >= 0 ? 'rose' : 'fell'} ${Math.abs(s.result_wpa * 100).toFixed(0)} points.</p>
+  <p class="dim sm">Coaches choose when to go, so the "go" numbers include some well-picked spots. Small differences are close calls.</p>
+  <button class="btn go" type="button" id="next">Next situation →</button>`;
+  $('#next').onclick = () => { si = (si + 1) % D.coach.length; drawSit(); };
+  document.querySelectorAll('#sit [data-c]').forEach(b => { b.disabled = true; b.style.opacity = b.dataset.c === c ? 1 : .45; });
+  drawSit2();
+}
+function drawSit2() { const p = $('#sit > p.dim.sm'); if (p) p.textContent = `Situation ${si + 1} of ${D.coach.length} · you've matched the historically better call ${mine} of ${done} times. Field goal make chance and win chance are the nflverse models; ratings are ours.`; }
+
+// ---------- playoff race
+let conf = 'AFC'; const picks = {};
+const remaining = D.games.map((g, i) => ({ i, wk: g[0], h: g[1], a: g[2], p: g[5] })).filter((g, i) => D.games[i][3] == null);
+// same random numbers on every run, so changing one pick changes only what that pick changes
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+// order teams tied on wins: head-to-head among them, then division record (division ties) or conference
+// record, then a coin flip; a wild-card tie of 3+ uses head-to-head only if one team swept the rest
+function rankTied(g, s, sameDiv) {
+  const out = [], rest = g.slice();
+  while (rest.length > 1) {
+    const h2h = t => { let w = 0, n = 0; for (const o of rest) if (o !== t) { w += s[t].h[o] || 0; n += (s[t].h[o] || 0) + (s[o].h[t] || 0); } return n ? w / n : .5; };
+    const sweep = t => rest.every(o => o === t || ((s[t].h[o] || 0) > 0 && !(s[o].h[t] || 0)));
+    const key = t => sameDiv || rest.length === 2 ? [h2h(t), sameDiv ? s[t].dw : s[t].cw, s[t].cw, s[t].r] : [sweep(t) ? 1 : 0, s[t].cw, 0, s[t].r];
+    const cmp = (x, y) => { const a = key(x), b = key(y); for (let i = 0; i < 4; i++) if (a[i] !== b[i]) return b[i] - a[i]; return 0; };
+    rest.sort(cmp); out.push(rest.shift());
+  }
+  return out.concat(rest);
+}
+function order(ts, s, sameDiv) { const ws = [...new Set(ts.map(t => s[t].w))].sort((a, b) => b - a); return ws.flatMap(w => rankTied(ts.filter(t => s[t].w === w), s, sameDiv)); }
+function sim(games, pk, n) {
+  const R_ = rng(20261212);
+  const base = Object.fromEntries(D.teams.map(t => [t.team, { w: 0, dw: 0, cw: 0, h: {} }]));
+  const sameDiv = (a, b) => T[a].division === T[b].division, sameConf = (a, b) => T[a].conf === T[b].conf;
+  const add = (o, w, l, half) => { const v = half ? .5 : 1; o[w].w += v; o[w].h[l] = (o[w].h[l] || 0) + v; if (sameDiv(w, l)) o[w].dw += v; if (sameConf(w, l)) o[w].cw += v; };
+  for (const g of games) if (g[3] != null) { if (g[3] > g[4]) add(base, g[1], g[2]); else if (g[4] > g[3]) add(base, g[2], g[1]); else { add(base, g[1], g[2], 1); add(base, g[2], g[1], 1); } }
+  const out = Object.fromEntries(D.teams.map(t => [t.team, { po: 0, div: 0, wins: 0 }]));
+  for (let k = 0; k < n; k++) {
+    const s = {}; for (const t in base) s[t] = { ...base[t], h: { ...base[t].h }, r: R_() };
+    for (const g of remaining) { const u = R_(), hw = pk[g.i] ? pk[g.i] === g.h : u < g.p; hw ? add(s, g.h, g.a) : add(s, g.a, g.h); }
+    for (const cf of ['AFC', 'NFC']) {
+      const ts = D.teams.filter(t => t.conf === cf).map(t => t.team), winners = [], divOrder = {};
+      for (const dv of divs.filter(d => d.startsWith(cf))) {
+        const o = order(ts.filter(t => T[t].division === dv), s, true);
+        o.forEach((t, i) => divOrder[t] = i); winners.push(o[0]); out[o[0]].div++;
+      }
+      const wc = [];
+      while (wc.length < 3) {
+        const cand = ts.filter(t => !winners.includes(t) && !wc.includes(t)), best = Math.max(...cand.map(t => s[t].w));
+        const per = {}; for (const t of cand.filter(t => s[t].w === best)) { const dv = T[t].division; if (!(dv in per) || divOrder[t] < divOrder[per[dv]]) per[dv] = t; }
+        wc.push(rankTied(Object.values(per), s, false)[0]);
+      }
+      for (const t of [...winners, ...wc]) out[t].po++;
+    }
+    for (const t in s) out[t].wins += s[t].w;
+  }
+  for (const t in out) { out[t].po /= n; out[t].div /= n; out[t].wins /= n; }
+  return out;
+}
+function drawRace() {
+  const r = sim(D.games, picks, 2000), ts = D.teams.filter(t => t.conf === conf).sort((a, b) => r[b.team].po - r[a.team].po || r[b.team].wins - r[a.team].wins);
+  $('#odds').innerHTML = ts.map(t => `<tr${t.team === fav ? ' style="background:color-mix(in srgb,var(--accent) 16%,transparent)"' : ''}><td style="white-space:nowrap">${badge(t).replace('class="badge"', 'class="badge" style="width:28px;height:28px;font-size:11px;border-width:2px;margin-right:8px;vertical-align:middle;--b1:' + t.c1 + ';--b2:' + t.c2 + '"')}${esc(t.nickname)}</td><td class="n">${t.w}-${t.l}${t.tie ? '-' + t.tie : ''}</td><td class="n">${r[t.team].wins.toFixed(1)}</td><td class="n"><span class="pb" style="width:${r[t.team].po * 60}px;background:var(--accent)"></span>${r[t.team].po > .995 ? '>99%' : r[t.team].po < .005 ? '<1%' : pct(r[t.team].po)}</td><td class="n">${r[t.team].div > .995 ? '>99%' : r[t.team].div < .005 ? '<1%' : pct(r[t.team].div)}</td></tr>`).join('');
+}
+function drawPicks() {
+  const gs = remaining.filter(g => T[g.h].conf === conf || T[g.a].conf === conf), wks = [...new Set(gs.map(g => g.wk))];
+  $('#picks').innerHTML = wks.map(w => `<div class="wk"><h3>Week ${w}</h3>${gs.filter(g => g.wk === w).map(g => `<div class="pick"><button type="button" data-g="${g.i}" data-w="${g.a}" aria-pressed="${picks[g.i] === g.a}">${esc(T[g.a].nickname)}</button><span class="p">at · ${pct(1 - g.p)} / ${pct(g.p)}</span><button type="button" data-g="${g.i}" data-w="${g.h}" aria-pressed="${picks[g.i] === g.h}">${esc(T[g.h].nickname)}</button></div>`).join('')}</div>`).join('');
+}
+$('#picks').addEventListener('click', e => { const b = e.target.closest('button[data-g]'); if (!b) return; const i = +b.dataset.g; picks[i] = picks[i] === b.dataset.w ? undefined : b.dataset.w; if (!picks[i]) delete picks[i]; drawPicks(); drawRace(); });
+function setConf(c) { conf = c; $('#cA').setAttribute('aria-pressed', c === 'AFC'); $('#cN').setAttribute('aria-pressed', c === 'NFC'); drawPicks(); drawRace(); }
+$('#cA').onclick = () => setConf('AFC'); $('#cN').onclick = () => setConf('NFC');
+$('#reset').onclick = () => { for (const k in picks) delete picks[k]; drawPicks(); drawRace(); };
+
+showCard('SF'); drawMatch(); drawSit(); setConf('AFC'); theme();
+// each tab is its own screen: route on the plain #name
+const views = ['field', 'matchup', 'coach', 'race'];
+function route() {
+  const v = views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'field';
+  document.querySelectorAll('section[data-view]').forEach(s => { s.hidden = s.id !== v; });
+  document.querySelectorAll('.nav a').forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + v) || a.removeAttribute('aria-current'));
+  document.querySelectorAll('.nav a').forEach(a => { if (a.getAttribute('href') === '#' + v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  if (v !== 'matchup') $('#matchup').style.background = ''; else drawMatch();
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', route); route();
+}
+</script>
