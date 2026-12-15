@@ -125,6 +125,26 @@ jobs:
             exit 1
           fi
 
+      # The data branch is squashed every run, so it can't show when a pick was made. The prediction log
+      # also goes to a branch that is never rewritten: one commit per run that changed it, pushed by
+      # this workflow (the push and its time are public in the run log), so anyone can check that each
+      # pick existed before its game. The publish gate (fbn/checks.py frozen_log) refuses any run that
+      # would change a pick after kickoff.
+      - name: Append the prediction log to its history branch
+        if: always() && steps.commit.outcome == 'success' && hashFiles('data/public/v1/predictions.json') != ''
+        run: |
+          if git ls-remote --exit-code --heads origin predictions-log >/dev/null; then
+            git fetch -q origin predictions-log && git worktree add -q plog FETCH_HEAD && git -C plog checkout -q -B predictions-log
+          else
+            git worktree add -q --orphan -b predictions-log plog
+          fi
+          cp data/public/v1/predictions.json plog/predictions.json
+          cd plog && git add predictions.json
+          if git diff --cached --quiet; then echo "prediction log unchanged"; exit 0; fi
+          git commit -q -m "prediction log $(date -u +%Y-%m-%dT%H:%MZ) run ${{ github.run_id }}"
+          for i in 1 2 3 4; do git push -q origin HEAD:refs/heads/predictions-log && exit 0 || sleep $((i*5)); done
+          echo "::error::prediction log history push failed (the data branch was published)"; exit 1
+
       # GitHub pauses scheduled workflows in public repos after 60 days without
       # repository activity. Bot pushes to the data branch may not count, so
       # re-enable this workflow every run, which resets the timer.

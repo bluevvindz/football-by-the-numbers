@@ -29,6 +29,7 @@ jobs:
           fi
       - uses: actions/setup-node@v4
         with: {node-version: 22}
+      - run: node --test site/scripts/check-dist.test.mjs
       - name: Site builds and claim guards pass on published data
         if: steps.data.outputs.have == '1'
-        run: cd site && node scripts/check-claims.mjs && node scripts/build.mjs
+        run: cd site && node scripts/check-claims.mjs && node scripts/build.mjs && node scripts/check-dist.mjs dist

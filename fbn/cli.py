@@ -12,7 +12,7 @@ import logging
 import sys
 import traceback
 
-from fbn.core import Http, SourceResult, State, data_dir, load_sources_config, log, table_root, utcnow
+from fbn.core import Http, SourceResult, State, data_dir, load_sources_config, log, public_dir, table_root, utcnow
 
 TABLES = ["schedules", "players", "teams", "officials"]
 
@@ -101,6 +101,11 @@ def cmd_run(args) -> int:
             report["headline"] = {"season": m["season"], "through_week": m["through_week"],
                                   "model": result["scorecard"]["overall"]["model"], "market": result["scorecard"]["overall"]["market"]}
             problems += checks.run(result, offline=args.offline)
+            # the prediction log is built here, before the gate, so the gate can prove no frozen pick changed
+            now = utcnow()
+            summary, newlog = exp.update_log(result["_frame"], m["season"], now=now, write=False)
+            problems += checks.frozen_log(exp.read_log(), newlog, had_site=(public_dir() / "site.json").exists(), now=now)
+            result["_log"] = (summary, newlog)
     except Exception as e:
         problems.append(f"compute: {type(e).__name__}: {e}"[:1000])
         log.error("compute failed\n%s", traceback.format_exc(limit=8))

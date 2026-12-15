@@ -50,7 +50,13 @@ def kickoff(day: str, time) -> dt.datetime | None:
         return None
 
 
-def update_log(d: pd.DataFrame, season: int, now: dt.datetime | None = None) -> dict:
+def read_log() -> dict | None:
+    """The prediction log as last published, or None before the first run."""
+    path = public_dir() / "predictions.json"
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def update_log(d: pd.DataFrame, season: int, now: dt.datetime | None = None, write: bool = True) -> tuple[dict, dict]:
     """Two separate steps.
     Forecast: before kickoff, append our probability whenever it changes (with the time this pipeline made it).
     The pick that counts is the last one made before the scheduled kickoff; it is never edited afterward.
@@ -99,14 +105,19 @@ def update_log(d: pd.DataFrame, season: int, now: dt.datetime | None = None) -> 
     summary.update({"market_games": len(mk), "market_right": sum((g["p_market"] > 0.5) == (g["result"] > 0) for g in mk),
                     "model_right_same_games": sum((g["p_home"] > 0.5) == (g["result"] > 0) for g in mk)})
     log["summary"] = summary
-    _write("predictions.json", log)
+    if write:
+        _write("predictions.json", log)
     return summary, log
 
 
 def export(res: dict) -> dict:
     d = res.pop("_frame")
     season = res["meta"]["season"]
-    res["live"], log = update_log(d, season)
+    if "_log" in res:   # computed before the publish gate, which checked it against the published log
+        res["live"], log = res.pop("_log")
+        _write("predictions.json", log)
+    else:
+        res["live"], log = update_log(d, season)
     # finished games show the pick we logged before kickoff, not today's recomputed number
     for gm in res["games"]:
         rec = log["games"].get(gm["game_id"])

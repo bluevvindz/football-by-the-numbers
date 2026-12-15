@@ -81,3 +81,46 @@ def run(res: dict, offline: bool = False) -> list[str]:
         if (dt.date.today() - last).days > 12:
             p.append(f"freshness: last game in the data is {last}, more than 12 days ago mid-season")
     return p
+
+
+def frozen_log(old: dict | None, new: dict, had_site: bool = False, now: dt.datetime | None = None) -> list[str]:
+    """The prediction log is append-only: a pick made before kickoff is never edited afterward.
+
+    `old` is the log as last published, `new` the log this run would publish. Fails when a logged game
+    disappears, when the pick, its time or its version history changes for a game whose kickoff has
+    passed (or that has a result), when an open game's history is rewritten instead of extended, or when
+    a market probability already recorded changes. Result corrections are allowed but must be logged.
+    A game moved to a later kickoff before it was played (a postponement) reopens, append-only.
+    `now` must be the time the new log was built with."""
+    p: list[str] = []
+    if old is None:
+        if had_site:
+            p.append("predictions: the published prediction log is missing although the site has published before")
+        return p
+    if old.get("started") != new.get("started"):
+        p.append(f"predictions: log start changed from {old.get('started')} to {new.get('started')}")
+    now = now or dt.datetime.now(dt.UTC)
+    ng = new.get("games", {})
+    for gid, o in old.get("games", {}).items():
+        n = ng.get(gid)
+        if n is None:
+            p.append(f"predictions: logged game {gid} disappeared from the log")
+            continue
+        ko = o.get("kickoff")
+        nko = n.get("kickoff")
+        postponed = "result" not in o and ko and nko and nko != ko and dt.datetime.fromisoformat(nko) > now
+        frozen = not postponed and ("result" in o or (ko is not None and dt.datetime.fromisoformat(ko) <= now))
+        ov, nv = o.get("versions", []), n.get("versions", [])
+        if frozen:
+            changed = [k for k in ("p_home", "logged_at", "kickoff") if o.get(k) != n.get(k)]
+            if ov != nv:
+                changed.append("versions")
+            if changed:
+                p.append(f"predictions: frozen pick for {gid} changed after kickoff ({', '.join(changed)})")
+        elif nv[:len(ov)] != ov:
+            p.append(f"predictions: version history of {gid} was rewritten, not extended")
+        if o.get("p_market") is not None and n.get("p_market") != o.get("p_market"):
+            p.append(f"predictions: recorded market probability for {gid} changed")
+        if "result" in o and n.get("result") != o["result"] and len(n.get("corrections", [])) <= len(o.get("corrections", [])):
+            p.append(f"predictions: result of {gid} changed without a logged correction")
+    return p
