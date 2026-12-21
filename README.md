@@ -6,7 +6,7 @@ A [Second Order Data](https://secondorderdata.com) project. Not affiliated with 
 
 ## How it runs
 
-`python -m fbn run` downloads nflverse releases, recomputes everything, runs the publish gate (`fbn/checks.py`), and writes `data/public/v1/{site,wp,predictions,status}.json`. The pipeline workflow commits that to the `data` branch only when the gate and every claim guard (`site/src/lib/claims.js`) pass, then the site workflow builds the static site (`site/scripts/build.mjs`) and deploys it to GitHub Pages. A heartbeat workflow chains the next run every few hours.
+`python -m fbn run` downloads nflverse releases, recomputes everything, runs the publish gate (`fbn/checks.py`), and writes `data/public/v1/{site,wp,predictions,status}.json`. The pipeline workflow commits that to the `data` branch only when the gate and every claim guard (`site/src/lib/claims.js`) pass, then the site workflow builds the static site (`site/scripts/build.mjs`) and deploys it to GitHub Pages. A heartbeat workflow starts one run a day (11:00 UTC target, with retries) without keeping a runner waiting.
 
 Local run:
 

@@ -31,6 +31,6 @@ for (const f of ['wp.json', 'predictions.json', 'site.json', 'gameday.json']) if
 write(join(out, '404.html'), page({ path: '/404/', title: 'Not found', description: 'Page not found', d, gd, body: '<h1>Nothing here</h1><p><a href="/">Back to this season →</a></p>' }));
 write(join(out, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE.url}/sitemap.xml\n`);
 write(join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${pages.map(p => `<url><loc>${SITE.url}${p.path}</loc><lastmod>${d.meta.built_at.slice(0, 10)}</lastmod></url>`).join('')}</urlset>\n`);
-write(join(out, 'hub.json'), JSON.stringify({ name: SITE.name, tagline: SITE.tagline, url: SITE.url, updated: d.meta.built_at, headline: pages[0].description }, null, 1));
+write(join(out, 'hub.json'), JSON.stringify({ name: SITE.name, tagline: SITE.tagline, url: SITE.url, updated: d.meta.built_at, expect_every_hours: 24, headline: pages[0].description }, null, 1));
 write(join(out, 'CNAME'), SITE.url.replace('https://', '') + '\n');
 console.log(`built ${pages.length} pages; ${runClaims(d, pages).length} claims checked`);

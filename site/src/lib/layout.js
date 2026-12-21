@@ -227,10 +227,10 @@ export function page({ path, title, description, body, d, gd, og, bleed }) {
 <div class="teamband" id="teamband" aria-live="polite"></div>
 <main><div class="wrap">${main}</div></main>
 <footer><div class="wrap">
-<p>Updated ${esc(niceDate(d.meta.built_at.slice(0, 10)))}, with ${d.meta.season} season games through ${esc(niceDate(d.meta.last_game_date))}. This site updates itself every few hours in season.</p>
+<p>Updated ${esc(niceDate(d.meta.built_at.slice(0, 10)))}, with ${d.meta.season} season games through ${esc(niceDate(d.meta.last_game_date))}. This site updates itself once a day.</p>
 <p>${esc(d.meta.attribution)} Team ratings (75 = league average) are calculated by us; they are not from any video game.${LOGOS ? ' Team logos load from ESPN and belong to their teams.' : ''}</p>
 <p>A <a href="${SITE.brandUrl}">${esc(SITE.brand)}</a> project. <a href="/about/">How it works</a> · <a href="${SITE.repo}">Code and data</a> · Spot something off? Email <a href="mailto:${SITE.contact}">${SITE.contact}</a>.</p>
 </div></footer><div id="tip" role="tooltip"></div><script src="/client.js" defer></script><script src="/gameday.js" defer></script>
-<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "CF_BEACON_TOKEN"}'></script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "07c10346a9344b39a2fbe1265a9425e2"}'></script>
 </body></html>`;
 }
