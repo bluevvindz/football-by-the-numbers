@@ -408,7 +408,7 @@ export function about(d) {
   const m = d.meta;
   const body = `
 <h1>How this site works</h1>
-<p class="lede">${SITE.name} checks football's favorite stories against the data: which records are real, which stats repeat, who adds the most value, and how good a simple model can be. It runs by itself: a few times a day in season it downloads the latest data, recomputes everything, checks it, and only then publishes.</p>
+<p class="lede">${SITE.name} checks football's favorite stories against the data: which records are real, which stats repeat, who adds the most value, and how good a simple model can be. It runs by itself: once a day it downloads the latest data, recomputes everything, checks it, and only then publishes.</p>
 <h2>Data</h2>
 <p>Play-by-play (${d.coverage ? `${fmt(d.coverage.with_pbp)} of ${fmt(d.coverage.finals)} finished games since ${m.first_season}; the rest have scores only` : `since ${m.first_season}`}), schedules, scores, betting lines and player IDs come from <a href="https://github.com/nflverse/nflverse-data">nflverse</a> (CC BY 4.0). Play-type charting (play action, screens, RPOs, motion, blitzes) is from FTN Data via nflverse (CC BY-SA 4.0); the tendency numbers we publish from it are shared under the same license. Referee assignments are from the NFL's official game reports, via nflverse. Kickoff weather is the hourly reading for each stadium's area from <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0, ERA5 reanalysis), not a measurement on the field. Expected points (EPA) and in-game win probability are the nflverse models. We are not affiliated with the NFL or any team.${LOGOS ? ' Team logos are loaded from ESPN\'s public image server and belong to their owners; we show them only to identify teams.' : ''}</p>
 <h2>Eras</h2>
@@ -419,8 +419,8 @@ ${table(['Era', 'Seasons', 'What changed'], m.eras.map(e => [esc(e.name), (e.fro
 <h2>Checks before anything publishes</h2>
 <p>Final scores in the play-by-play must match the schedule file for every game. Standings must balance (wins equal losses). The model's long-run accuracy and calibration must stay in a plausible range. Simulated playoff spots must add up to 7 per conference. Fixed sentences on the site that depend on the data are re-tested on every update, and nothing publishes if one no longer holds. If any check fails, the last good version stays up.</p>
 <h2>Limits</h2>
-<p>Expected points credit passers, runners and receivers, not linemen or most defenders. "Close game" means decided by 8 points or less. Simulated playoff odds use simplified tiebreakers. Weather is what the schedule file records. Nothing here is betting advice.</p>
-<p class="src">Code and the derived data: <a href="${SITE.repo}">${SITE.repo.replace('https://', '')}</a>. Questions or corrections: <a href="mailto:${SITE.contact}">${SITE.contact}</a>.</p>`;
+<p>Expected points credit passers, runners and receivers, not linemen or most defenders. "Close game" means decided by 8 points or less. Simulated playoff odds use simplified tiebreakers. Weather is the area reading at kickoff, not on the field, and covers only games we could match to a stadium. Nothing here is betting advice.</p>
+<p class="src">Code and the derived data: <a href="${SITE.repo}">${SITE.repo.replace('https://', '')}</a>. Questions or corrections: <a href="mailto:${SITE.contact}">${SITE.contact}</a>. We count visits with Cloudflare Web Analytics, which sets no cookies.</p>`;
   return { path: '/about/', title: 'How it works', body, description: `How ${SITE.name} gets its NFL data, what it tests, and the checks that run before every update.` };
 }
 
