@@ -115,9 +115,10 @@ def main() -> int:
     # Claim guards run after the pipeline wrote its report; a failed guard means nothing was published.
     claims_path = Path(os.environ.get("CLAIMS_REPORT", ""))
     if os.environ.get("CLAIMS_REPORT") and claims_path.is_file():
-        claims = json.loads(claims_path.read_text())
-        if claims.get("failed"):
-            report["claims"] = claims
+        claims = json.loads(claims_path.read_text())   # a list of {id, page, quote, ok, why} from check-claims.mjs
+        failed = [c for c in claims if not c.get("ok")] if isinstance(claims, list) else claims.get("failed")
+        if failed:
+            report["claims"] = {"failed": failed}
             report["status"] = "failed"
     # The data-branch push runs after the report is written; a refused push means nothing was published.
     push_failed = Path(os.environ.get("PUSH_FAILED_MARKER", ""))
