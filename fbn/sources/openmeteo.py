@@ -17,6 +17,10 @@ from fbn.venues import place
 
 URL = "https://archive-api.open-meteo.com/v1/archive"
 LAG_DAYS = 6
+# Open-Meteo's free tier counts a request as one call per two weeks of data (and allows 5,000 calls an hour,
+# 10,000 a day). One request per stadium and season (Sept to Feb, about 12 calls) keeps the weight low, and
+# each run stops at this budget and keeps what it fetched: the 1999-on backfill takes a few daily runs.
+CALL_BUDGET = 3000
 
 
 def kickoff_hour(t) -> int | None:
@@ -39,11 +43,24 @@ def run(cfg: dict, http, force: bool = False) -> SourceResult:
     pl = pl[(pl.kind != "dome") & ~pl.game_id.isin(have.game_id)].merge(g[["game_id", "gameday", "gametime"]], on="game_id")
     pl["hour"] = pl.gametime.map(kickoff_hour)
     pl = pl[pl.hour.notna()]
-    new = []
-    for (lat, lon), z in pl.groupby(["lat", "lon"]):
-        r = http.get(URL, params={"latitude": lat, "longitude": lon, "start_date": str(z.gameday.min()), "end_date": str(z.gameday.max()),
-                                  "hourly": "temperature_2m,wind_speed_10m,precipitation", "temperature_unit": "fahrenheit",
-                                  "wind_speed_unit": "mph", "precipitation_unit": "inch", "timezone": "America/New_York"}, timeout=120)
+    pl["yr"] = pd.to_datetime(pl.gameday).map(lambda d: d.year if d.month >= 7 else d.year - 1)   # football season
+    new, used, done = [], 0, True
+    for (lat, lon, _), z in pl.sort_values("gameday", ascending=False).groupby(["lat", "lon", "yr"], sort=False):
+        start, end = str(z.gameday.min()), str(z.gameday.max())
+        weight = max(1, -(-((dt.date.fromisoformat(end) - dt.date.fromisoformat(start)).days + 1) // 14))
+        if used + weight > CALL_BUDGET:
+            done = False
+            break
+        try:
+            r = http.get(URL, params={"latitude": lat, "longitude": lon, "start_date": start, "end_date": end,
+                                      "hourly": "temperature_2m,wind_speed_10m,precipitation", "temperature_unit": "fahrenheit",
+                                      "wind_speed_unit": "mph", "precipitation_unit": "inch", "timezone": "America/New_York"}, timeout=120)
+        except SourceError as e:
+            if "429" not in str(e) or not new:
+                raise
+            done = False   # rate limit after some progress: keep what we have, continue next run
+            break
+        used += weight
         h = r.json().get("hourly")
         if not h or "time" not in h:
             raise SourceError(f"open-meteo: no hourly data for {lat},{lon}")
@@ -56,5 +73,6 @@ def run(cfg: dict, http, force: bool = False) -> SourceResult:
     out = pd.concat([have, pd.DataFrame(new)], ignore_index=True) if len(have) else pd.DataFrame(new)
     if len(out):
         write_parquet(out.drop_duplicates("game_id", keep="last"), path)
-    return SourceResult(rows=len(new), detail={"new_games": len(new), "locations": int(pl[["lat", "lon"]].drop_duplicates().shape[0])},
+    return SourceResult(rows=len(new), detail={"new_games": len(new), "calls_used": used, "backfill_complete": done,
+                                                    "locations": int(pl[["lat", "lon"]].drop_duplicates().shape[0])},
                         last_data_date=str(pl.gameday.max()) if len(pl) else None)

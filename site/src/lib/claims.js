@@ -62,6 +62,8 @@ export const CLAIMS = [
       const tol = b => Math.max(0.07, 2.5 * Math.sqrt(0.25 / b.games));   // small bins get a wider allowance for chance
       const ok = [...big, ...mk].every(b => Math.abs(b.predicted - b.actual) <= tol(b)) && big.filter(b => b.games >= 300 && b.predicted > 0.5 && b.predicted < 0.75).some(b => b.predicted - b.actual > 0.01);
       return [ok, JSON.stringify(big.map(b => [b.games, b.predicted, b.actual]))]; } },
+  { id: 'rec-coverage', page: '/players/', quote: "the play-by-play doesn't name the receiver on incomplete passes", optional: true,
+    test: d => { const P = d.players, x = P.rec_excluded || []; return [x.length > 0 && x[x.length - 1] - x[0] === x.length - 1 && P.rec_coverage_min >= 0.8, `${x.join(',')} min ${P.rec_coverage_min}`]; } },
   { id: 'players-repeat', page: '/players/', quote: "Quarterbacks' efficiency carries over the most and running backs' the least in every period with 40 or more player pairs in each group",
     test: d => { const R = Object.fromEntries(d.players.repeat.map(x => [x.role, x]));
       const eras = d.meta.eras.map(e => e.name).filter(n => ['QB', 'RB', 'REC'].every(k => (R[k].by_era.find(e => e.era === n) || {}).pairs >= 40));

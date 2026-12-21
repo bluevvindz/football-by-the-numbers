@@ -246,6 +246,9 @@ def myths(con, g: pd.DataFrame, eras: list[dict]) -> dict:
 
 # --------------------------------------------------------------- players
 
+REC_COVERAGE_MIN = 0.8
+
+
 def player_seasons(con) -> pd.DataFrame:
     q = con.sql("""
         select season,'QB' role, coalesce(passer_player_id, rusher_player_id) pid,
@@ -259,6 +262,15 @@ def player_seasons(con) -> pd.DataFrame:
         select season,'REC', receiver_player_id, mode(receiver_player_name), mode(posteam), count(*), sum(epa)
           from plays where pass=1 and receiver_player_id is not null and epa is not null group by all""").df()
     q["per_play"] = q.epa / q.n
+    # nflverse play-by-play has no receiver on incomplete passes for 2003-2008, so per-target numbers would count
+    # completions only. Pass-catcher seasons are used only where most incompletions name a receiver (pass plays
+    # for no gain stand in for incompletions: the stored play-by-play has no completion flag).
+    cov = con.sql("""select season, avg((receiver_player_id is not null)::int) c from plays
+                     where play_type='pass' and passer_player_id is not null and yards_gained=0 group by all""").df()
+    bad = sorted(int(x) for x in cov[cov.c < REC_COVERAGE_MIN].season)
+    q = q[~((q.role == "REC") & q.season.isin(bad))].reset_index(drop=True)
+    q.attrs["rec_excluded"] = bad
+    q.attrs["rec_coverage_min"] = round(float(cov[~cov.season.isin(bad)].c.min()), 3) if len(cov) else None
     return q
 
 
@@ -266,6 +278,7 @@ def players(ps: pd.DataFrame, roster: pd.DataFrame, season: int, last_full: int,
     mins = {"QB": 200, "RB": 100, "REC": 50}
     labels = {"QB": "Quarterbacks (per dropback)", "RB": "Running backs (per designed run)", "REC": "Pass catchers (per target)"}
     repeat = []
+    att = dict(ps.attrs)
     pos0 = roster.set_index("gsis_id").position.to_dict()
     ps = ps[ps.role.ne("RB") | ps.pid.map(pos0).isin(["RB", "FB"])]
     for role, m in mins.items():
@@ -313,7 +326,8 @@ def players(ps: pd.DataFrame, roster: pd.DataFrame, season: int, last_full: int,
         if len(z) >= 20:
             ages.append({"age": a, "players": int(len(z)), "carries_change": round(float((z.n_next - z.n).mean()), 1),
                          "per_carry_change": round(float((z.per_play_next - z.per_play).mean()), 4)})
-    return {"repeat": repeat, "leaders": leaders, "rb_age": ages}
+    return {"repeat": repeat, "leaders": leaders, "rb_age": ages,
+            "rec_excluded": att.get("rec_excluded", []), "rec_coverage_min": att.get("rec_coverage_min")}
 
 
 # Combine results are not used: nflverse's combine file comes from Pro Football Reference, whose terms forbid this use.
