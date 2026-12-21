@@ -9,6 +9,12 @@ from fbn import gameday, load
 from fbn import model as M
 from fbn.core import CONFIG_DIR, log, utcnow
 
+# Betting lines (spreads, totals, moneylines) in the nflverse schedule file have no documented upstream, and the
+# spread/total columns arrived with the columns we dropped as likely Pro-Football-Reference data. Until a line
+# source with documented terms exists they are not used anywhere: blanked here, so nothing downstream can use them.
+LINES = False
+LINE_COLS = ["home_moneyline", "away_moneyline", "spread_line", "total_line"]
+
 
 def eras() -> list[dict]:
     return yaml.safe_load((CONFIG_DIR / "eras.yml").read_text())
@@ -18,6 +24,8 @@ def build() -> dict:
     E = eras()
     con = load.connect()
     g = load.schedules()
+    if not LINES:
+        g = g.assign(**{c: float("nan") for c in LINE_COLS if c in g})
     T = load.teams()
     season = int(g.season.max())
     cur = g[(g.season == season) & (g.game_type == "REG")]
@@ -75,7 +83,7 @@ def build() -> dict:
         "players": A.players(ps, roster, season, last_full, E),
         "refs": A.refs(con, g, officials, season, last_full),
         "tendencies": A.tendencies(con, season),
-        "market": A.market(gw, E),
+        "market": A.market(gw, E) if LINES else None,
         "wp": A.wp_charts(con, season),
     }
     res["gameday"] = gameday.build(con, res, season)

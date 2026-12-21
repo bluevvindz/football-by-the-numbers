@@ -56,7 +56,7 @@ ${viewData(['Team', 'Record', 'Points for', 'Points against', 'Expected wins', '
 <p class="src">Expected wins use the points formula (points for to the power 2.37, over the sum of both). Source: nflverse.</p>
 <div class="card"><p class="verdict">Does it last? Teams that win most of their close games don't keep doing it.</p>
 <p>Since ${d.luck.close.from}, ${L.team_seasons} teams won at least 75% of five or more one-score games. The next season they won ${pct(L.close_pct_next)} of their close games on average, and their overall win rate fell from ${pct(L.win)} to ${pct(L.win_next)}. Some of that fall happens to any team coming off a great season, but the close-game record itself drops back to about half. <a href="/lucky/">What carries over and what doesn't →</a></p></div>
-${next.length ? `<h2>This week: who our model favors</h2><p class="dim">Week ${m.next_week} games still to play. Win chances from our rating model, which picks the winner about ${pct(d.scorecard.overall.model.accuracy)} of the time. The betting market does better, and <a href="/scorecard/">we show that too</a>. <a href="/odds/">Pick any two teams →</a></p>
+${next.length ? `<h2>This week: who our model favors</h2><p class="dim">Week ${m.next_week} games still to play. Win chances from our rating model, which picks the winner about ${pct(d.scorecard.overall.model.accuracy)} of the time${d.scorecard.market ? '. The betting market does better, and <a href="/scorecard/">we show that too</a>' : ' (<a href="/scorecard/">our full record</a>)'}. <a href="/odds/">Pick any two teams →</a></p>
 <div class="games">${next.map(g => gameCard(g, T)).join('')}</div>` : ''}
 <h2>Explore</h2>
 <div class="grid3">
@@ -64,8 +64,9 @@ ${next.length ? `<h2>This week: who our model favors</h2><p class="dim">Week ${m
 <a class="card" href="/players/" style="text-decoration:none"><h3>Who adds the most points</h3><p class="dim">Points each quarterback, runner and receiver adds, and which kinds of efficiency carry over.</p></a>
 <a class="card" href="/myths/" style="text-decoration:none"><h3>Football myths, tested</h3><p class="dim">Fourth downs, clutch teams, home field, Thursday games, rest.</p></a>
 <a class="card" href="/tendencies/" style="text-decoration:none"><h3>Team tendencies</h3><p class="dim">Who runs play action, screens and RPOs, and who blitzes.</p></a>
-<a class="card" href="/market/" style="text-decoration:none"><h3>What the betting lines get right</h3><p class="dim">How point spreads and totals did, by situation. No picks.</p></a>
-<a class="card" href="/refs/" style="text-decoration:none"><h3>Referees and flags</h3><p class="dim">Crews call games differently. Here's how, and the flags with the biggest swings.</p></a>
+${d.market ? `<a class="card" href="/market/" style="text-decoration:none"><h3>What the betting lines get right</h3><p class="dim">How point spreads and totals did, by situation. No picks.</p></a>
+` : `<a class="card" href="/coach/" style="text-decoration:none"><h3>You're the coach</h3><p class="dim">Call real fourth downs from this season, then see how each choice has gone.</p></a>
+`}<a class="card" href="/refs/" style="text-decoration:none"><h3>Referees and flags</h3><p class="dim">Crews call games differently. Here's how, and the flags with the biggest swings.</p></a>
 </div>
 <h2>Every team</h2>
 <div class="teamgrid">${d.teams.list.map(t => `<a href="${hrefTeam(t.team)}">${badge(gdTeam(gd, t.team), 30)}${esc(t.name)}</a>`).join('')}</div>`;
@@ -83,6 +84,8 @@ export function odds(d) {
   const opts = sel => d.teams.list.map(t => `<option value="${t.team}"${t.team === sel ? ' selected' : ''}>${esc(t.name)}</option>`).join('');
   const st = Object.fromEntries(d.teams.standings.map(t => [t.team, t]));
   const ranked = [...d.teams.list].sort((a, b) => d.model.elo[b.team] - d.model.elo[a.team]);
+  const hw = d.trends.filter(r => r.home_win != null && r.season >= 2019 && r.season !== 2020 && r.season <= m.last_full_season);
+  const hwPost = hw.length ? hw.reduce((t, r) => t + r.home_win, 0) / hw.length : null;
   let simHtml = '';
   if (S) {
     const divs = [...new Set(d.teams.list.map(t => t.division))];
@@ -112,20 +115,20 @@ export function odds(d) {
 <div class="cmp" id="cmp"></div>
 </div></section>
 <p class="dim">Team ratings are ours, on a scale where 75 is league average and 99 is the ceiling (most teams land between 60 and 95). Overall is the model's strength rating, which carries some weight from past seasons; offense, defense, passing and running come from this season's play-by-play only.</p>
-<p class="how">Built from two ratings: an Elo rating that moves after every game by how much a team won or lost by, and how many expected points a team adds per play, weighted toward recent games. For two evenly rated teams, the model gives the home team ${prob(homeEven(d.model))}. That's a little more than home teams have actually won lately (see <a href="/myths/#home">home field</a>), and <a href="/scorecard/">our record</a> shows it. ${d.model.coef.rest_diff > 0 ? 'This picker assumes both teams had equal rest. Scheduled games below and in the playoff odds also count rest: a team coming off extra rest gets a small bump.' : 'This picker assumes both teams had equal rest.'}</p>
+<p class="how">Built from two ratings: an Elo rating that moves after every game by how much a team won or lost by, and how many expected points a team adds per play, weighted toward recent games. For two evenly rated teams, the model gives the home team ${prob(homeEven(d.model))}. ${hwPost != null ? `Home teams actually won ${pct(hwPost, 1)} from 2019 to ${m.last_full_season} (leaving out 2020), so the model's home edge runs ${fmt((homeEven(d.model) - hwPost) * 100, 1)} points high for an even matchup (see <a href="/myths/#home">home field</a> and <a href="/scorecard/">our record</a>).` : ''} ${d.model.coef.rest_diff > 0 ? 'This picker assumes both teams had equal rest. Scheduled games below and in the playoff odds also count rest: a team coming off extra rest gets a small bump.' : 'This picker assumes both teams had equal rest.'}</p>
 ${next.length ? `<h2>This week</h2><div class="games">${next.map(g => gameCard(g, T)).join('')}</div>` : ''}
 ${simHtml}
 <h2>Power ratings</h2>
 <p class="dim">Elo rating (about 1505 is average) and expected points added per play, offense minus defense, weighted toward recent games.</p>
 ${table(['#', 'Team', 'Record', 'Elo', 'Points added per play'], ranked.map((t, i) => [i + 1, `<a href="${hrefTeam(t.team)}">${esc(t.name)}</a>`, st[t.team] ? rec(st[t.team]) : '', fmt(d.model.elo[t.team]), signed(d.model.epa[t.team], 3)]))}
-<p class="src">For fun and curiosity. Not betting advice: the betting market predicts games better than this model does.</p>`;
+<p class="src">For fun and curiosity, not betting advice.${d.scorecard.market ? ' The betting market predicts games better than this model does.' : ''} <a href="/scorecard/">Our record</a> shows how often it's right.</p>`;
   return { path: '/odds/', title: 'Pick two teams: NFL win chances and playoff odds', body,
     description: `Win chance for any NFL matchup and ${m.season} playoff odds from ${d.sim ? fmt(d.sim.sims) : 'thousands of'} simulated seasons, from a model whose record is public.` };
 }
 
 // ------------------------------------------------------------ scorecard
 
-export function scorecard(d) {
+function scorecardMarket(d) {
   const S = d.scorecard, o = S.overall, B = d.season_backtest, live = d.live, m = d.meta;
   const eraName = e => eraFrom(d, e.era, S.from);
   const eraRows = S.by_era.map(e => [eraName(e), `${pct(e.model.accuracy, 1)}`, `${pct(e.market.accuracy, 1)}`, fmt(e.model.games)]);
@@ -136,9 +139,9 @@ export function scorecard(d) {
 <div class="grid3">
 <div class="card"><div class="stat">${pct(o.model.accuracy, 1)}</div><p>Our model, winners picked, ${S.from} to ${S.to}</p></div>
 <div class="card"><div class="stat">${pct(o.market.accuracy, 1)}</div><p>Betting market favorite, same games</p></div>
-<div class="card"><div class="stat">${live.games ? pct(live.right / live.games, 0) : 'Started'}</div><p>${live.games ? `Live since launch: ${live.right} of ${live.games} games, each one the last pick our pipeline saved before kickoff (timestamped when it was made; a pick saved too late isn't graded).` : `Our live record starts with this week's games. Each pick is saved with a timestamp before kickoff and never changed after.`}</p></div>
+${liveCard(live)}
 </div>
-<p class="how">How we tested it: every season is predicted by a blend fit only on earlier seasons, using only games played before each kickoff. One honest caveat: the rating settings (how fast Elo moves, how quickly recent games fade) were chosen by us with all seasons in view, so the cleanest test is the live record, which starts now. Ties are left out. Market odds are the closing moneylines with the bookmaker's margin removed.</p>
+<p class="how">How we tested it: every season is predicted by a blend fit only on earlier seasons, using only games played before each kickoff. One honest caveat: the rating settings (how fast Elo moves, how quickly recent games fade) were chosen by us with all seasons in view, so the cleanest test is the live record. Ties are left out. Market odds are the closing moneylines with the bookmaker's margin removed.</p>
 <p>Another way to grade forecasts is the Brier score, the average squared miss on the probability (lower is better; always saying 50% scores 0.25). Ours is ${o.model.brier.toFixed(3)}, the market's ${o.market.brier.toFixed(3)}.</p>
 <h2>By era</h2>
 ${bars(S.by_era.flatMap(e => [{ label: `${eraName(e)}: our model`, value: e.model.accuracy * 100, cls: 'neg', tip: `${eraName(e)}: our model ${pct(e.model.accuracy, 1)} of ${fmt(e.model.games)} games` },
@@ -159,6 +162,42 @@ ${S.this_season ? `<h2>This season so far</h2><p>${m.season}: our model ${S.this
 <p class="src">Odds lines come from the nflverse schedule file. We never show a line for an upcoming game. Nothing here is betting advice.</p>`;
   return { path: '/scorecard/', title: 'Our model vs the betting market', body,
     description: `Our NFL model picked ${pct(o.model.accuracy, 1)} of winners since ${S.from}; the betting market ${pct(o.market.accuracy, 1)}. Full record, by era, with calibration.` };
+}
+
+function liveCard(live) {
+  if (!live.games) return `<div class="card"><div class="stat">Started</div><p>Our live record ${live.started ? `starts with games after ${niceDate(live.started.slice(0, 10))}` : 'starts with the next games'}. Each pick is saved with a timestamp before kickoff and never changed after.</p></div>`;
+  return `<div class="card"><div class="stat">${live.right} of ${live.games}</div><p>Picked right since we started saving picks${live.started ? ` (${niceDate(live.started.slice(0, 10))})` : ''}, each one the last pick our pipeline saved before kickoff. ${live.games < 100 ? 'Still a small sample.' : ''}</p></div>`;
+}
+
+export function scorecard(d) {
+  if (d.scorecard.market) return scorecardMarket(d);
+  const S = d.scorecard, o = S.overall, B = d.season_backtest, live = d.live, m = d.meta;
+  const eraName = e => eraFrom(d, e.era, S.from);
+  const body = `
+<div class="kicker">Our record</div>
+<h1>How good is our model?</h1>
+<p class="lede">From ${S.from} to now, our model picked the winner in ${pct(o.model.accuracy, 1)} of ${fmt(o.model.games)} games. Every pick is shown here, good seasons and bad, because a model that only shows its wins isn't worth trusting.</p>
+<div class="grid3">
+<div class="card"><div class="stat">${pct(o.model.accuracy, 1)}</div><p>Winners picked, ${S.from} to ${S.to}, each season predicted by a model fit only on earlier seasons</p></div>
+<div class="card"><div class="stat">${o.model.brier.toFixed(3)}</div><p>Brier score: the average squared miss on the probability (lower is better; always saying 50% scores 0.250)</p></div>
+${liveCard(live)}
+</div>
+<p class="how">How we tested it: every season is predicted by a blend fit only on earlier seasons, using only games played before each kickoff. One honest caveat: the rating settings (how fast Elo moves, how quickly recent games fade) were chosen by us with all seasons in view, so the cleanest test is the live record. Ties are left out. We don't compare with betting lines: the free historical lines we found have no documented source, so we left them out.</p>
+<h2>By era</h2>
+${bars(S.by_era.map(e => ({ label: eraName(e), value: e.model.accuracy * 100, cls: 'neg', tip: `${eraName(e)}: ${pct(e.model.accuracy, 1)} of ${fmt(e.model.games)} games` })), { xLabel: 'Share of games where our pick won (%)', fmt: v => `${v.toFixed(1)}%`, min: 50, max: 72 })}
+${viewData(['Era', 'Winners picked', 'Brier score', 'Games'], S.by_era.map(e => [eraName(e), pct(e.model.accuracy, 1), e.model.brier.toFixed(3), fmt(e.model.games)]))}
+<h2>Season by season</h2>
+${lines([{ name: 'Our model', cls: 'a', points: S.by_season.map(s => [s.season, +(s.model.accuracy * 100).toFixed(1)]) }],
+    { yLabel: 'Winners picked (%)', eras: m.eras.filter(e => e.to >= S.from).map(e => ({ ...e, from: Math.max(e.from, S.from) })), fmt: v => `${v}%`, yMin: 55, yMax: 75 })}
+<h2>When it says 70%, does it happen 70% of the time?</h2>
+<div class="grid2"><div>${calibration([{ name: 'Our model', cls: 'a', bins: S.calibration }])}</div>
+<div><p class="how">How to read it: each dot groups games where the model gave the home team about the same chance. On the dashed line, things happened exactly as often as predicted.</p></div></div>
+<h2>Season win totals</h2>
+<p>Halfway through a season (Week ${B.week}), adding Elo win chances for the remaining games (ratings updated through every game so far) to the wins a team already has misses its final win total by ${B.model_miss} wins on average, ${B.from} to ${B.to}. Keeping the current pace misses by ${B.pace_miss}; pulling the current pace halfway to .500 misses by ${B.half_miss}. Elo beat that simple rule in ${B.seasons_model_beats_half} of ${B.seasons} seasons. This is a look back: Elo's settings were picked with hindsight.</p>
+${S.this_season ? `<h2>This season so far</h2><p>${m.season}: our model picked ${S.this_season.model.right} of ${S.this_season.model.games} winners (${pct(S.this_season.model.accuracy, 1)}).</p>` : ''}
+<p class="src">Nothing here is betting advice.</p>`;
+  return { path: '/scorecard/', title: 'How good is our NFL model? Every pick, graded', body,
+    description: `Our NFL model picked ${pct(o.model.accuracy, 1)} of winners since ${S.from}, every season predicted only from earlier ones. Full record, by era, with calibration.` };
 }
 
 // ---------------------------------------------------------------- lucky
@@ -201,7 +240,7 @@ export function players(d) {
     const body = `
 <div class="kicker">Players</div>
 <h1>Who adds the most points</h1>
-<p class="lede">Every play changes a team's expected points. Add those changes up by player and you get how much each quarterback, runner and receiver added. It's the most widely used public measure of player value, with big gaps: it doesn't adjust for the supporting cast, and linemen and most defenders get no credit, so we don't rank them.</p>
+<p class="lede">Every play changes a team's expected points. Add those changes up by player and you get how much each quarterback, runner and receiver added. It's a widely used public measure of player value, with big gaps: it doesn't adjust for the supporting cast, and linemen and most defenders get no credit, so we don't rank them.</p>
 <h2>What carries over from one season to the next</h2>
 ${bars(P.repeat.map(r => ({ label: r.label, value: r.r, cls: r.r >= 0.35 ? 'neg' : r.r >= 0.25 ? 'mute' : 'pos', tip: `${r.label}: ${r.r.toFixed(2)} across ${fmt(r.pairs)} player-season pairs` })), { xLabel: "How much a player's efficiency one season predicts the next (correlation)", fmt: v => v.toFixed(2), min: 0, max: 0.7 })}
 <p>${(() => { const ok = d.meta.eras.map(e => e.name).filter(n => P.repeat.every(r => (r.by_era.find(b => b.era === n) || {}).pairs >= 40)); const holds = ok.filter(n => { const g = k => P.repeat.find(r => r.role === k).by_era.find(b => b.era === n).r; return g('QB') > g('REC') && g('REC') > g('RB'); }); return `Quarterbacks' efficiency carries over the most and running backs' the least in ${holds.length === ok.length ? `every period with 40 or more player pairs in each group (${ok.map(n => eraFrom(d, n, P.repeat[0].first_season)).join(', ')})` : `${holds.length} of ${ok.length} periods with 40 or more player pairs in each group`}. In 2020 alone the samples are too small to rank.`; })()} Players who changed teams carry over less: for them it is ${P.repeat.map(r => `${r.r_new_team.toFixed(2)} (${r.role === 'QB' ? 'quarterbacks' : r.role === 'RB' ? 'running backs' : 'pass catchers'})`).join(', ')}.</p>
@@ -217,7 +256,7 @@ ${table(['Age', 'Players', 'Change in carries next season', 'Change in points ad
 <h3>Running backs</h3>${ld(`${m.season}_RB`, 'Carries')}
 <p class="src">Points added = expected points added (EPA) from the nflverse model. Quarterbacks include sacks and scrambles.</p>`;
   return { path: '/players/', title: 'NFL player value: points added', body,
-    description: `Which NFL quarterbacks, receivers and running backs add the most points, and which kinds of efficiency carry over. ${m.season} leaders updated weekly.` };
+    description: `Which NFL quarterbacks, receivers and running backs add the most points, and which kinds of efficiency carry over. ${m.season} leaders updated daily.` };
 }
 
 // ------------------------------------------------------------ tendencies
@@ -312,6 +351,7 @@ ${viewData(['Season', 'Home win rate', '4th and short: went for it', '50+ yd FG 
 // ---------------------------------------------------------------- market
 
 export function market(d) {
+  if (!d.market) return null;
   const K = d.market;
   const rows = K.situations.filter(r => r.games >= 30);
   const body = `
@@ -410,12 +450,12 @@ export function about(d) {
 <h1>How this site works</h1>
 <p class="lede">${SITE.name} checks football's favorite stories against the data: which records are real, which stats repeat, who adds the most value, and how good a simple model can be. It runs by itself: once a day it downloads the latest data, recomputes everything, checks it, and only then publishes.</p>
 <h2>Data</h2>
-<p>Play-by-play (${d.coverage ? `${fmt(d.coverage.with_pbp)} of ${fmt(d.coverage.finals)} finished games since ${m.first_season}; the rest have scores only` : `since ${m.first_season}`}), schedules, scores, betting lines and player IDs come from <a href="https://github.com/nflverse/nflverse-data">nflverse</a> (CC BY 4.0). Play-type charting (play action, screens, RPOs, motion, blitzes) is from FTN Data via nflverse (CC BY-SA 4.0); the tendency numbers we publish from it are shared under the same license. Referee assignments are from the NFL's official game reports, via nflverse. Kickoff weather is the hourly reading for each stadium's area from <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0, ERA5 reanalysis), not a measurement on the field. Expected points (EPA) and in-game win probability are the nflverse models. We are not affiliated with the NFL or any team.${LOGOS ? ' Team logos are loaded from ESPN\'s public image server and belong to their owners; we show them only to identify teams.' : ''}</p>
+<p>Play-by-play (${d.coverage ? `${fmt(d.coverage.with_pbp)} of ${fmt(d.coverage.finals)} finished games since ${m.first_season}; the rest have scores only` : `since ${m.first_season}`}), schedules, scores and player IDs come from <a href="https://github.com/nflverse/nflverse-data">nflverse</a> (CC BY 4.0). Play-type charting (play action, screens, RPOs, motion, blitzes) is from FTN Data via nflverse (CC BY-SA 4.0); the tendency numbers we publish from it are shared under the same license. Referee assignments are from the NFL's official game reports, via nflverse. Kickoff weather is the hourly reading for each stadium's area from <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0, ERA5 reanalysis), not a measurement on the field. Expected points (EPA) and in-game win probability are the nflverse models. We are not affiliated with the NFL or any team.${LOGOS ? ' Team logos are loaded from ESPN\'s public image server and belong to their owners; we show them only to identify teams.' : ''}</p>
 <h2>Eras</h2>
 <p>Most tests on this site are checked era by era, because rules and the game changed (where an era is too small or a test is pooled, the page says so):</p>
 ${table(['Era', 'Seasons', 'What changed'], m.eras.map(e => [esc(e.name), (e.from === Math.min(e.to, m.season) ? `${e.from}` : `${e.from} to ${Math.min(e.to, m.season)}`), esc(e.note)]))}
 <h2>The model</h2>
-<p>An Elo rating (each game moves both teams' ratings by how much the result surprised it, more for bigger wins; a third of the way back to average each off-season) blended with each team's recent expected points added per play, offense minus defense, plus a small adjustment for rest. The blend is refit every season using only earlier seasons. It is graded in public on <a href="/scorecard/">our record</a>, next to the betting market, which does better.</p>
+<p>An Elo rating (each game moves both teams' ratings by how much the result surprised it, more for bigger wins; a third of the way back to average each off-season) blended with each team's recent expected points added per play, offense minus defense, plus a small adjustment for rest. The blend is refit every season using only earlier seasons. It is graded in public on <a href="/scorecard/">our record</a>.${d.scorecard.market ? ' The betting market does better.' : ' ' + "We don't compare with betting lines: the free historical lines we found have no documented source, so we left them out."}</p>
 <h2>Checks before anything publishes</h2>
 <p>Final scores in the play-by-play must match the schedule file for every game. Standings must balance (wins equal losses). The model's long-run accuracy and calibration must stay in a plausible range. Simulated playoff spots must add up to 7 per conference. Fixed sentences on the site that depend on the data are re-tested on every update, and nothing publishes if one no longer holds. If any check fails, the last good version stays up.</p>
 <h2>Limits</h2>
@@ -431,8 +471,8 @@ export function coach(d, gd) {
 <h1>Fourth down. Your call.</h1>
 <p class="lede">Real fourth downs from this season, with what the coach could see: score, clock, timeouts, the drive, the kicker. Make the call, then see how each option has gone in similar spots since ${gd ? gd.coach_from : 2018}.</p>
 ${n ? `<div class="coach"><div class="card" id="sit"><p class="loading">Loading situations…</p></div><div class="card" id="res"><h3>Make your call</h3><p class="dim">Results show here.</p></div></div>` : '<p class="dim">No fourth downs to play yet this season.</p>'}
-<p class="how">How it's graded: we find every fourth down since ${gd ? gd.coach_from : 2018} with the same yards to go (within a yard beyond 2 yards), field position within 6 yards, win chance within 12 points, the same score situation, and in the 4th quarter within 3 minutes on the clock, then compare the average change in win chance after each call. When the top two calls are within the range chance could produce, we say it's too close and don't score it. Coaches choose when to go for it, so the "go" numbers include some well-picked spots. We start in ${gd ? gd.coach_from : 2018} because teams began going for it far more often around then, so older seasons describe a different kind of decision.</p>
-<p class="src">Win chance and expected points are the nflverse models; field goal rates are what kickers actually made in similar spots. Situations are picked from this season's games: the ones history can grade first, then close calls.</p>`;
+<p class="how">How it's graded: we find every fourth down since ${gd ? gd.coach_from : 2018} with the same yards to go (within a yard beyond 2 yards), field position within 6 yards, win chance within 12 points, the same score situation, and in the 4th quarter within 3 minutes on the clock, then compare the average change in win chance after each call. An option needs at least 40 similar plays to be shown, and a spot is graded only when every realistic option has that many. When the top two calls are within the range chance could produce, we say it's too close and don't score it. Coaches choose when to go for it, so the "go" numbers include some well-picked spots. We start in ${gd ? gd.coach_from : 2018} because teams began going for it far more often around then, so older seasons describe a different kind of decision.</p>
+<p class="src">Win chance and expected points are the nflverse models; field goal rates are what kickers made from the same distance (within 2 yards), across every try since ${gd ? gd.coach_from : 2018}. Situations are picked from this season's games: the ones history can grade first, then close calls.</p>`;
   return { path: '/coach/', title: "You're the coach: NFL fourth downs, your call", body,
     description: 'Call real NFL fourth downs from this season, then see how going for it, punting and kicking have gone in similar spots since 2018.' };
 }
@@ -446,7 +486,7 @@ export function race(d, gd) {
 ${left ? `<div class="ctrl"><span class="seg" role="group" aria-label="Conference"><button type="button" id="cA" aria-pressed="true">AFC</button><button type="button" id="cN" aria-pressed="false">NFC</button></span><button class="btn" id="reset" type="button">Reset picks</button></div>
 <div class="race"><div id="picks"><p class="loading">Loading games…</p></div><div><div class="scroll"><table><thead><tr><th>Team</th><th>Now</th><th>Projected wins</th><th>Playoffs</th><th>Division</th></tr></thead><tbody id="odds"></tbody></table></div>
 <p class="dim sm">Ties in the standings go to head-to-head, then division record (division titles) or conference record (wild cards), then a coin flip; a wild-card tie of three or more uses head-to-head only when one team beat all the others. The league has more tiebreakers after those. Team strength is held fixed, so very high and very low odds are a little too confident. The odds on <a href="/odds/">Matchup</a> come from ${d.sim ? fmt(d.sim.sims) : 'more'} runs with no picks.</p></div></div>` : '<p class="dim">The regular season is over. Playoff odds come back next season.</p>'}
-<p class="src">Win chances for each game come from our model, which the betting market beats (<a href="/scorecard/">our record</a>). For fun, not betting advice.</p>`;
+<p class="src">Win chances for each game come from our model (<a href="/scorecard/">our record</a>). For fun, not betting advice.</p>`;
   return { path: '/race/', title: 'NFL playoff race: you pick the winners', body,
     description: `Pick the winner of any remaining ${m.season} NFL game and watch every team's playoff and division chances change.` };
 }

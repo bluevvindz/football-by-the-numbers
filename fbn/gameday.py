@@ -14,6 +14,7 @@ import pandas as pd
 from fbn import load, venues
 
 HIST_FROM = 2018        # "You're the coach" compares against every similar fourth down since this season
+MIN_N = 40   # plays per option before an option is shown or graded
 MAX_COACH = 15
 
 
@@ -73,6 +74,15 @@ def coach(con, season: int, games: list, kinds: dict | None = None) -> list:
         df["diff"] = df.ps - df.ds
         df["sb"] = pd.cut(df["diff"], [-99, -9, -1, 0, 8, 99], labels=False)
 
+    # make rate by kick distance (yard line + 18), all tries since HIST_FROM: the narrow "similar spot" sample
+    # over-represents strong-legged kickers in good conditions, so it overstates long kicks
+    fgs = hist[hist.ch == "fg"]
+    fg_rate = {}
+    for dist in range(18, 75):
+        z = fgs[(fgs.yl + 18 - dist).abs() <= 2]
+        if len(z) >= 30:
+            fg_rate[dist] = (round(float((z.fgr == "made").mean()), 3), int(len(z)))
+
     def similar(r) -> dict:
         tol = 0 if r.ydstogo <= 2 else 1
         h = hist[hist.ydstogo.between(r.ydstogo - tol, r.ydstogo + tol) & hist.yl.between(r.yl - 6, r.yl + 6)
@@ -83,12 +93,15 @@ def coach(con, season: int, games: list, kinds: dict | None = None) -> list:
         out = {}
         for c in ("go", "punt", "fg"):
             z = h[h.ch == c]
-            if len(z) >= 15:
+            if len(z) >= MIN_N:
                 o = {"n": int(len(z)), "wpa": round(float(z.wpa.mean()), 4), "se": round(float(z.wpa.std() / len(z) ** .5), 4)}
                 if c == "go":
                     o["conv"] = round(float(z.conv.mean()), 3)
                 if c == "fg":
-                    o["made"] = round(float((z.fgr == "made").mean()), 3)
+                    dist = int(r.yl) + 18
+                    if dist not in fg_rate:
+                        continue
+                    o["made"], o["made_n"] = fg_rate[dist]
                 out[c] = o
         return out
 
@@ -97,7 +110,10 @@ def coach(con, season: int, games: list, kinds: dict | None = None) -> list:
         if r.game_id in seen:
             continue
         s = similar(r)
-        if len(s) < 2:
+        # the realistic options must all have history, so a missing one never loses by default:
+        # going for it always; in field goal range (35 yards or less to go) the kick; beyond it the punt
+        need = {"go", "fg"} if r.yl <= 35 else {"go", "punt"} if r.yl > 47 else {"go", "fg", "punt"}
+        if not need <= set(s):
             continue
         sits.append({"game": r.game_id, "week": int(r.week), "home": r.home_team, "away": r.away_team, "off": r.posteam, "def": r.defteam,
                      "qtr": int(r.qtr), "time": r.time, "togo": int(r.ydstogo), "yl": int(r.yl), "wp": round(float(r.wp), 3), "called": r.ch,

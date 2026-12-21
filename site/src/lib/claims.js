@@ -7,11 +7,11 @@ export const CLAIMS = [
   { id: 'close-games-dont-last', page: '/', quote: "Does it last? Teams that win most of their close games don't keep doing it.",
     test: d => { const L = d.luck.close.lucky; return [L.team_seasons >= 40 && L.by_era.length >= 3 && L.by_era.every(e => e.n >= 8) && L.close_pct_next < 0.6 && L.win_next < L.win - 0.05 && L.by_era.every(e => e.close_pct_next < 0.62 && e.win_change < 0),
       `lucky n ${L.team_seasons}, close next ${L.close_pct_next}, win ${L.win} -> ${L.win_next}`]; } },
-  { id: 'market-better-h1', page: '/scorecard/', quote: 'How good is our model? Worse than the betting market.',
+  { id: 'market-better-h1', page: '/scorecard/', quote: 'How good is our model? Worse than the betting market.', optional: true,
     test: d => { const o = d.scorecard.overall; return [o.model.games === o.market.games && o.model.brier_games === o.market.brier_games && o.model.accuracy < o.market.accuracy && o.model.brier > o.market.brier, `${o.model.accuracy} vs ${o.market.accuracy}`]; } },
   { id: 'market-better-home', page: '/', quote: 'The betting market does better', optional: true,
     test: d => { const o = d.scorecard.overall; return [o.model.accuracy < o.market.accuracy && o.model.brier > o.market.brier, '']; } },
-  { id: 'market-better-odds', page: '/odds/', quote: 'the betting market predicts games better than this model does',
+  { id: 'market-better-odds', page: '/odds/', quote: 'the betting market predicts games better than this model does', optional: true,
     test: d => { const o = d.scorecard.overall; return [o.model.accuracy < o.market.accuracy && o.model.brier > o.market.brier, '']; } },
   { id: 'market-every-era', page: '/scorecard/', quote: 'The market beat us in every era, on both winners picked and the Brier score.', optional: true,
     test: d => { const E = d.scorecard.by_era; return [E.length === d.meta.eras.length && E.every(e => e.model.games === e.market.games && e.model.games > 0 && e.market.accuracy > e.model.accuracy && e.market.brier < e.model.brier), JSON.stringify(E.map(e => [e.era, e.model.accuracy, e.market.accuracy]))]; } },
@@ -57,7 +57,7 @@ export const CLAIMS = [
     test: d => [d.refs.tests.hdiff.p > 0.1, String(d.refs.tests.hdiff.p)] },
   { id: 'refs-homewin', page: '/refs/', quote: "Home teams' win rate looks a bit more spread out by crew than chance in these four seasons, but not by enough once you account for testing six things at once",
     test: d => { const p = d.refs.tests.homewin.p; return [p < 0.1 && p > 0.05 / 6 && Math.abs(d.refs.persist.home_win) < 0.2, String(p)]; } },
-  { id: 'calibration', page: '/scorecard/', quote: 'Both stay close to the line. Ours runs a few points high in the middle',
+  { id: 'calibration', page: '/scorecard/', quote: 'Both stay close to the line. Ours runs a few points high in the middle', optional: true,
     test: d => { const big = d.scorecard.calibration.filter(b => b.games >= 20), mk = d.scorecard.calibration_market.filter(b => b.games >= 20);
       const tol = b => Math.max(0.07, 2.5 * Math.sqrt(0.25 / b.games));   // small bins get a wider allowance for chance
       const ok = [...big, ...mk].every(b => Math.abs(b.predicted - b.actual) <= tol(b)) && big.filter(b => b.games >= 300 && b.predicted > 0.5 && b.predicted < 0.75).some(b => b.predicted - b.actual > 0.01);
@@ -83,10 +83,10 @@ export const CLAIMS = [
   { id: 'rest', page: '/myths/', quote: 'Rested home teams won by more on average, but not in every era',
     test: d => { const r = d.myths.rest, e = r.by_era, k = e.filter(x => x.home_4plus_more.home_margin > x.equal.home_margin).length;
       return [e.length >= 2 && r.home_4plus_more.home_margin > r.equal.home_margin && k < e.length, `${k} of ${e.length}`]; } },
-  { id: 'odds-home-high', page: '/odds/', quote: "That's a little more than home teams have actually won lately",
+  { id: 'odds-home-high', page: '/odds/', quote: "so the model's home edge runs",
     test: d => { const M = d.model, pe = 1 / (1 + 10 ** (-M.hfa_elo / 400)), p = 1 / (1 + Math.exp(-(M.coef.home + M.coef.logit_elo * Math.log(pe / (1 - pe)))));
-      const recent = d.trends.filter(r => r.home_win != null && r.season >= 2021 && r.season <= d.meta.last_full_season); const w = recent.reduce((s, r) => s + r.home_win, 0) / recent.length;
-      return [recent.length >= 3 && p > w && p - w < 0.06, `${p.toFixed(3)} vs ${w.toFixed(3)}`]; } },
+      const recent = d.trends.filter(r => r.home_win != null && r.season >= 2019 && r.season !== 2020 && r.season <= d.meta.last_full_season); const w = recent.reduce((s, r) => s + r.home_win, 0) / recent.length;
+      return [recent.length >= 3 && p > w, `${p.toFixed(3)} vs ${w.toFixed(3)}`]; } },
   { id: 'refs-swing-dpi', page: '/refs/', quote: 'were defensive pass interference',
     test: d => { const S = d.refs.swings; return [S.games_20 > 0 && S.games_20 <= S.games && S.flags_10_pi <= S.flags_10 && S.flags_10_pi > S.flags_10 / 3, ''] ; } },
   { id: 'team-luck-stats', page: '/teams/', quote: 'barely carry over</a> from one half of a season to the next',

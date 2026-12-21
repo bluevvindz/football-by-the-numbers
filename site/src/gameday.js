@@ -237,7 +237,7 @@ function drawSit() {
   </div>
   <div class="facts">
     <div><span>This drive</span><b>${s.drive_plays} plays, ${s.drive_yards} yards</b></div>
-    <div><span>Field goal try</span><b>${s.fg_dist} yards${s.hist.fg && s.hist.fg.made != null ? `, made ${pct(s.hist.fg.made)} of the time in similar spots` : s.fg_dist > 60 ? ', longer than almost any kick ever made' : ''}</b></div>
+    <div><span>Field goal try</span><b>${s.fg_dist} yards${s.hist.fg && s.hist.fg.made != null ? `, ${pct(s.hist.fg.made)} of tries from this distance made since ${D.coach_from || 2018}` : s.fg_dist > 60 ? ', longer than almost any kick ever made' : ''}</b></div>
     <div><span>Kicker, ${D.meta.season} so far (includes later games)</span><b>${s.kicker ? `${esc(s.kicker)} ${s.k_made} of ${s.k_att}${s.k_long ? `, long ${s.k_long}` : ''}` : 'No field goal tries yet'}</b></div>
     <div><span>Going for it here</span><b>${goConv ? `converted ${goConv} in similar spots` : 'rarely tried'}</b></div>
     <div><span>${esc(o.team)} offense vs ${esc(df.team)} defense (${D.meta.season} ratings)</span><b>${o.off} vs ${df.def}</b></div>

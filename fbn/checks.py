@@ -60,7 +60,7 @@ def run(res: dict, offline: bool = False) -> list[str]:
     sc = res["scorecard"]["overall"]
     if not 0.58 <= sc["model"]["accuracy"] <= 0.72:
         p.append(f"model accuracy {sc['model']['accuracy']} outside the plausible 58-72% band")
-    if not 0.60 <= sc["market"]["accuracy"] <= 0.74:
+    if "market" in sc and not 0.60 <= sc["market"]["accuracy"] <= 0.74:
         p.append(f"market accuracy {sc['market']['accuracy']} outside the plausible 60-74% band")
     for b in res["scorecard"]["calibration"]:
         if b["games"] >= 300 and abs(b["predicted"] - b["actual"]) > 0.07:

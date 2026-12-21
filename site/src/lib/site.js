@@ -23,7 +23,6 @@ export const NAV = [
   ['/players/', 'Players'],
   ['/tendencies/', 'Tendencies'],
   ['/myths/', 'Myths'],
-  ['/market/', 'Betting lines'],
   ['/refs/', 'Referees'],
 ];
 

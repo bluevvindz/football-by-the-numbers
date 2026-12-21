@@ -170,10 +170,12 @@ def score(df: pd.DataFrame, col: str) -> dict:
 
 
 def both(x: pd.DataFrame) -> dict:
-    """Model vs market on the same games: winner-picking on games where the market had a favorite, Brier on all."""
+    """Model vs market on the same games: winner-picking on games where the market had a favorite, Brier on all.
+    Without market odds, the model alone."""
     f = x[~x._pk]
     out = {}
-    for name, col in (("model", "p_model"), ("market", "p_market")):
+    cols = (("model", "p_model"), ("market", "p_market")) if x.p_market.notna().all() and len(x) else (("model", "p_model"),)
+    for name, col in cols:
         r = score(f, col)
         r["brier"], r["brier_games"] = score(x, col)["brier"], int(len(x))
         out[name] = r
@@ -181,9 +183,10 @@ def both(x: pd.DataFrame) -> dict:
 
 
 def scorecard(d: pd.DataFrame, eras: list[dict], current: int) -> dict:
-    t = d[d.y.notna() & d.p_model.notna() & d.p_market.notna()].copy()
+    has_m = bool(d.p_market.notna().any())
+    t = d[d.y.notna() & d.p_model.notna() & (d.p_market.notna() if has_m else True)].copy()
     # games where the market had no favorite (identical moneylines) count for Brier, not for winner-picking
-    t = t.assign(_pk=(t.p_market - 0.5).abs() < 1e-9)
+    t = t.assign(_pk=(t.p_market - 0.5).abs() < 1e-9) if has_m else t.assign(_pk=False)
     t_fav = t[~t._pk]
     by_season = []
     for S, x in t.groupby("season"):
@@ -198,14 +201,16 @@ def scorecard(d: pd.DataFrame, eras: list[dict], current: int) -> dict:
     for b, x in t.groupby("bin"):
         cal.append({"bin": int(b), "games": int(len(x)), "predicted": round(float(x.p_model.mean()), 4), "actual": round(float(x.y.mean()), 4)})
     cal_m = []
-    t["binm"] = (t.p_market * 10).astype(int).clip(0, 9)
-    for b, x in t.groupby("binm"):
-        cal_m.append({"bin": int(b), "games": int(len(x)), "predicted": round(float(x.p_market.mean()), 4), "actual": round(float(x.y.mean()), 4)})
-    dis = t_fav[(t_fav.p_model > 0.5) != (t_fav.p_market > 0.5)]
+    if has_m:
+        t["binm"] = (t.p_market * 10).astype(int).clip(0, 9)
+        for b, x in t.groupby("binm"):
+            cal_m.append({"bin": int(b), "games": int(len(x)), "predicted": round(float(x.p_market.mean()), 4), "actual": round(float(x.y.mean()), 4)})
+    dis = t_fav[(t_fav.p_model > 0.5) != (t_fav.p_market > 0.5)] if has_m else t_fav.iloc[:0]
     return {"from": int(t.season.min()), "to": int(t.season.max()), "overall": both(t),
             "pickem_games": int(t._pk.sum()),
             "by_season": by_season, "by_era": by_era, "calibration": cal, "calibration_market": cal_m,
-            "disagree": {"games": int(len(dis)), "model_right": int(((dis.p_model > 0.5) == (dis.y == 1)).sum())},
+            "market": has_m,
+            "disagree": {"games": int(len(dis)), "model_right": int(((dis.p_model > 0.5) == (dis.y == 1)).sum())} if has_m else None,
             "playoffs": both(t[t.game_type != "REG"]),
             "this_season": both(t[t.season == current])
             if (t.season == current).any() else None}

@@ -99,7 +99,7 @@ def cmd_run(args) -> int:
             result = compute.build()
             m = result["meta"]
             report["headline"] = {"season": m["season"], "through_week": m["through_week"],
-                                  "model": result["scorecard"]["overall"]["model"], "market": result["scorecard"]["overall"]["market"]}
+                                  "model": result["scorecard"]["overall"]["model"], "market": result["scorecard"]["overall"].get("market")}
             problems += checks.run(result, offline=args.offline)
             # the prediction log is built here, before the gate, so the gate can prove no frozen pick changed
             now = utcnow()

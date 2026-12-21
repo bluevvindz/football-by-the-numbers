@@ -100,10 +100,11 @@ def update_log(d: pd.DataFrame, season: int, now: dt.datetime | None = None, wri
                 rec["p_market"] = round(float(r.p_market), 4)   # added only after the game; never shown before kickoff
     scored = [g for g in log["games"].values() if "result" in g and g["result"] != 0]
     summary = {"games": len(scored), "right": sum((g["p_home"] > 0.5) == (g["result"] > 0) for g in scored),
-               "logged": len(log["games"]), "waiting_for_kickoff_time": no_time}
+               "logged": len(log["games"]), "waiting_for_kickoff_time": no_time, "started": log.get("started")}
     mk = [g for g in scored if g.get("p_market") is not None and abs(g["p_market"] - 0.5) > 1e-9]
-    summary.update({"market_games": len(mk), "market_right": sum((g["p_market"] > 0.5) == (g["result"] > 0) for g in mk),
-                    "model_right_same_games": sum((g["p_home"] > 0.5) == (g["result"] > 0) for g in mk)})
+    if mk:
+        summary.update({"market_games": len(mk), "market_right": sum((g["p_market"] > 0.5) == (g["result"] > 0) for g in mk),
+                        "model_right_same_games": sum((g["p_home"] > 0.5) == (g["result"] > 0) for g in mk)})
     log["summary"] = summary
     if write:
         _write("predictions.json", log)

@@ -234,8 +234,9 @@ def myths(con, g: pd.DataFrame, eras: list[dict]) -> dict:
     def rg(z):
         o = {}
         for k, m_ in (("home_4plus_more", z.rd >= 4), ("equal", z.rd == 0), ("home_4plus_less", z.rd <= -4)):
+            v = z[m_].vs_spread.mean()
             o[k] = {"games": int(m_.sum()), "home_margin": round(float(z[m_].result.mean()), 2),
-                    "home_vs_spread": round(float(z[m_].vs_spread.mean()), 2)}
+                    "home_vs_spread": None if pd.isna(v) else round(float(v), 2)}
         return o
     out["rest"] = {"from": 2006, **rg(h),
                    "by_era": [{"era": e["name"], **rg(h[h.season.between(e["from"], e["to"])])}
