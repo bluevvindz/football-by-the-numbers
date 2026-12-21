@@ -115,7 +115,7 @@ export function odds(d) {
 <div class="cmp" id="cmp"></div>
 </div></section>
 <p class="dim">Team ratings are ours, on a scale where 75 is league average and 99 is the ceiling (most teams land between 60 and 95). Overall is the model's strength rating, which carries some weight from past seasons; offense, defense, passing and running come from this season's play-by-play only.</p>
-<p class="how">Built from two ratings: an Elo rating that moves after every game by how much a team won or lost by, and how many expected points a team adds per play, weighted toward recent games. For two evenly rated teams, the model gives the home team ${prob(homeEven(d.model))}. ${hwPost != null ? `Home teams actually won ${pct(hwPost, 1)} from 2019 to ${m.last_full_season} (leaving out 2020), so the model's home edge runs ${fmt((homeEven(d.model) - hwPost) * 100, 1)} points high for an even matchup (see <a href="/myths/#home">home field</a> and <a href="/scorecard/">our record</a>).` : ''} ${d.model.coef.rest_diff > 0 ? 'This picker assumes both teams had equal rest. Scheduled games below and in the playoff odds also count rest: a team coming off extra rest gets a small bump.' : 'This picker assumes both teams had equal rest.'}</p>
+<p class="how">Built from two ratings: an Elo rating that moves after every game by how much a team won or lost by, and how many expected points a team adds per play, weighted toward recent games. For two evenly rated teams, the model gives the home team ${prob(homeEven(d.model))}. ${hwPost != null ? `Home teams actually won ${pct(hwPost, 1)} from 2019 to ${m.last_full_season} (leaving out 2020), so the model's home edge runs ${fmt((homeEven(d.model) - hwPost) * 100, 1)} percentage points high for an even matchup (see <a href="/myths/#home">home field</a> and <a href="/scorecard/">our record</a>).` : ''} ${d.model.coef.rest_diff > 0 ? 'This picker assumes both teams had equal rest. Scheduled games below and in the playoff odds also count rest: a team coming off extra rest gets a small bump.' : 'This picker assumes both teams had equal rest.'}</p>
 ${next.length ? `<h2>This week</h2><div class="games">${next.map(g => gameCard(g, T)).join('')}</div>` : ''}
 ${simHtml}
 <h2>Power ratings</h2>
@@ -165,7 +165,7 @@ ${S.this_season ? `<h2>This season so far</h2><p>${m.season}: our model ${S.this
 }
 
 function liveCard(live) {
-  if (!live.games) return `<div class="card"><div class="stat">Started</div><p>Our live record ${live.started ? `starts with games after ${niceDate(live.started.slice(0, 10))}` : 'starts with the next games'}. Each pick is saved with a timestamp before kickoff and never changed after.</p></div>`;
+  if (!live.games) return `<div class="card"><div class="stat">Started</div><p>Our live record ${live.started ? `starts with games from ${niceDate(live.started.slice(0, 10))}` : 'starts with the next games'}. Each pick is saved with a timestamp before kickoff and never changed after.</p></div>`;
   return `<div class="card"><div class="stat">${live.right} of ${live.games}</div><p>Picked right since we started saving picks${live.started ? ` (${niceDate(live.started.slice(0, 10))})` : ''}, each one the last pick our pipeline saved before kickoff. ${live.games < 100 ? 'Still a small sample.' : ''}</p></div>`;
 }
 
@@ -345,7 +345,7 @@ ${table(['Era', 'Home team had 4+ more days', 'Equal rest', 'Home team had 4+ fe
 ${viewData(['Season', 'Home win rate', '4th and short: went for it', '50+ yd FG tries', '50+ yd make rate', 'Touchback rate', 'Early-down pass rate', 'Two-point tries'], tr.map(r => [r.season, r.home_win != null ? pct(r.home_win, 1) : '', pct(r.go_short_mid), r.fg50_att, pct(r.fg50_make), pct(r.ko_touchback), pct(r.neutral_pass), r.two_pt]))}
 <p class="src">Regular season only. Source: nflverse play-by-play and schedules. Kickoff weather: Open-Meteo (ERA5), for the stadium's area at the kickoff hour, not a reading on the field.</p>`;
   return { path: '/myths/', title: 'Football myths, tested with data', body,
-    description: 'Fourth downs, clutch teams, home field, dome teams in the cold, Thursday games: NFL myths checked against every play since 1999.' };
+    description: `Fourth downs, clutch teams, home field, ${c ? 'dome teams in the cold, ' : ''}Thursday games: NFL myths checked against every play since 1999.` };
 }
 
 // ---------------------------------------------------------------- market
@@ -472,7 +472,7 @@ export function coach(d, gd) {
 <p class="lede">Real fourth downs from this season, with what the coach could see: score, clock, timeouts, the drive, the kicker. Make the call, then see how each option has gone in similar spots since ${gd ? gd.coach_from : 2018}.</p>
 ${n ? `<div class="coach"><div class="card" id="sit"><p class="loading">Loading situations…</p></div><div class="card" id="res"><h3>Make your call</h3><p class="dim">Results show here.</p></div></div>` : '<p class="dim">No fourth downs to play yet this season.</p>'}
 <p class="how">How it's graded: we find every fourth down since ${gd ? gd.coach_from : 2018} with the same yards to go (within a yard beyond 2 yards), field position within 6 yards, win chance within 12 points, the same score situation, and in the 4th quarter within 3 minutes on the clock, then compare the average change in win chance after each call. An option needs at least 40 similar plays to be shown, and a spot is graded only when every realistic option has that many. When the top two calls are within the range chance could produce, we say it's too close and don't score it. Coaches choose when to go for it, so the "go" numbers include some well-picked spots. We start in ${gd ? gd.coach_from : 2018} because teams began going for it far more often around then, so older seasons describe a different kind of decision.</p>
-<p class="src">Win chance and expected points are the nflverse models; field goal rates are what kickers made from the same distance (within 2 yards), across every try since ${gd ? gd.coach_from : 2018}. Situations are picked from this season's games: the ones history can grade first, then close calls.</p>`;
+<p class="src">Win chance and expected points are the nflverse models; field goal rates are what kickers made from the same distance (within 2 yards) on fourth down, ${gd ? gd.coach_from : 2018} through last season. Situations are picked from this season's games: the ones history can grade first, then close calls.</p>`;
   return { path: '/coach/', title: "You're the coach: NFL fourth downs, your call", body,
     description: 'Call real NFL fourth downs from this season, then see how going for it, punting and kicking have gone in similar spots since 2018.' };
 }
