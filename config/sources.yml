@@ -1,0 +1,15 @@
+# Source registry. A source runs when enabled AND due (hours since its last success >= cadence_hours),
+# or when its raw table is missing (the private cache can expire). stale_after_hours drives the
+# freshness alert.
+
+nflverse:        # nflverse data releases, CC BY 4.0: play-by-play, schedules, players, team colors, officials (from the NFL's game reports)
+  enabled: true
+  cadence_hours: 5           # nflverse rebuilds the current season nightly in season
+  stale_after_hours: 72
+  critical: true
+
+openmeteo:       # kickoff weather by stadium, Open-Meteo historical API (ERA5), CC BY 4.0; free for non-commercial use
+  enabled: true
+  cadence_hours: 20
+  stale_after_hours: 120
+  critical: false            # if it fails, the last weather stays and the run is marked degraded

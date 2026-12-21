@@ -1,0 +1,226 @@
+[
+ {
+  "id": "close-games-dont-last",
+  "page": "/",
+  "quote": "Does it last? Teams that win most of their close games don't keep doing it.",
+  "ok": true,
+  "why": "lucky close next 0.515, win 0.731 -> 0.541"
+ },
+ {
+  "id": "market-better-h1",
+  "page": "/scorecard/",
+  "quote": "How good is our model? Worse than the betting market.",
+  "ok": true,
+  "why": "0.6436 vs 0.6642"
+ },
+ {
+  "id": "market-better-home",
+  "page": "/",
+  "quote": "The betting market does better",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "id": "market-better-odds",
+  "page": "/odds/",
+  "quote": "the betting market predicts games better than this model does",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "id": "market-every-era",
+  "page": "/scorecard/",
+  "quote": "The market beat us in every era.",
+  "ok": true,
+  "why": "[[\"1999–2010\",0.6414,0.6597],[\"2011–2019\",0.6516,0.6633],[\"2020\",0.6567,0.6754],[\"2021 on\",0.6311,0.6671]]"
+ },
+ {
+  "id": "efficiency-vs-luck",
+  "page": "/lucky/",
+  "quote": "Efficiency carries over. Close-game records, fumble recoveries and turnover margin mostly don't.",
+  "ok": true,
+  "why": "eff 0.594, close 0.051, fum -0.031, to 0.171"
+ },
+ {
+  "id": "same-every-era",
+  "page": "/lucky/",
+  "quote": "The pattern is the same in every era we checked",
+  "ok": true,
+  "why": "1999–2010,2011–2019,2021 on"
+ },
+ {
+  "id": "close-snaps-back",
+  "page": "/lucky/",
+  "quote": "But the close-game record itself snaps back to about half",
+  "ok": true,
+  "why": "0.515 / 0.471"
+ },
+ {
+  "id": "quarters-no-repeat",
+  "page": "/lucky/",
+  "quote": "Being a strong finisher or a slow starter doesn't repeat.",
+  "ok": true,
+  "why": "{\"Q1\":0.032,\"Q2\":0.068,\"Q3\":-0.006,\"Q4\":-0.015}"
+ },
+ {
+  "id": "quarters-little",
+  "page": "/lucky/",
+  "quote": "carries over only a little",
+  "ok": true,
+  "why": "{\"Q1\":0.211,\"Q2\":0.297,\"Q3\":0.161,\"Q4\":0.125}"
+ },
+ {
+  "id": "quarters-zero",
+  "page": "/lucky/",
+  "quote": "Both are about zero",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "id": "clutch-myth",
+  "page": "/myths/",
+  "quote": "Doesn't repeat. Being better in the 4th quarter",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "id": "rb-age",
+  "page": "/players/",
+  "quote": "From about 26, workload falls each year.",
+  "ok": true,
+  "why": "[[26,-15.2],[27,-27.1],[28,-23.2],[29,-33.8],[30,-20.7],[31,-22.7]]"
+ },
+ {
+  "id": "rb-age-eff",
+  "page": "/players/",
+  "quote": "Efficiency per carry changes much less",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "id": "fourth-conv",
+  "page": "/myths/",
+  "quote": "and still converted about as often",
+  "ok": true,
+  "why": "0.661 vs 0.674"
+ },
+ {
+  "id": "home-shrunk",
+  "page": "/myths/",
+  "quote": "It's smaller than it used to be.",
+  "ok": true,
+  "why": "margin 2.56 -> 1.71, win 0.574 -> 0.536"
+ },
+ {
+  "id": "home-before-fans",
+  "page": "/myths/",
+  "quote": "The drop showed up in 2019",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "id": "refs-h1",
+  "page": "/refs/",
+  "quote": "Referee crews call games differently. None shows a lasting lean toward home teams.",
+  "ok": true,
+  "why": "{\"pairs\":156,\"flags\":0.377,\"home_lean\":-0.095,\"home_win\":0.11}"
+ },
+ {
+  "id": "refs-differ",
+  "page": "/refs/",
+  "quote": "Crews really differ on holding and roughing the passer, and a crew's flag rate one season predicts the next",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "id": "refs-home-chance",
+  "page": "/refs/",
+  "quote": "the gap between home and away flags is no bigger than chance",
+  "ok": true,
+  "why": "0.369"
+ },
+ {
+  "id": "refs-homewin",
+  "page": "/refs/",
+  "quote": "Home teams' win rate does vary by crew a bit more than chance",
+  "ok": true,
+  "why": "0.021"
+ },
+ {
+  "id": "calibration",
+  "page": "/scorecard/",
+  "quote": "Both stay close to the line. Ours runs a few points high in the middle",
+  "ok": true,
+  "why": "[[0.3548,0.3269],[0.4516,0.4325],[0.5503,0.5287],[0.6491,0.6161],[0.7478,0.762],[0.839,0.8402]]"
+ },
+ {
+  "id": "players-repeat",
+  "page": "/players/",
+  "quote": "Quarterbacks' efficiency carries over the most and running backs' the least, in every era. A big share of it is the player and his team together",
+  "ok": true,
+  "why": "[[\"QB\",[0.494,0.378,0.446]],[\"RB\",[0.208,0.251,0.043]],[\"REC\",[0.434,0.266,0.337,0.301]]]"
+ },
+ {
+  "id": "fourth-down",
+  "page": "/myths/",
+  "quote": "Not on fourth and short near midfield: going for it has gained more expected points than kicking in every era.",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "id": "cold-dome",
+  "page": "/myths/",
+  "quote": "Not anymore. It showed up in",
+  "ok": true,
+  "why": "[4.37,-5.27,-1.66]"
+ },
+ {
+  "id": "cold-nothing",
+  "page": "/myths/",
+  "quote": "nothing. With only a few dozen games per era",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "id": "thursday",
+  "page": "/myths/",
+  "quote": "A bit more often, but not clearly more than chance.",
+  "ok": true,
+  "why": "0.037 vs 2se 0.070"
+ },
+ {
+  "id": "thursday-chance",
+  "page": "/myths/",
+  "quote": "A gap that size on about 200 games could easily be chance.",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "id": "rest",
+  "page": "/myths/",
+  "quote": "Usually, but not in every era.",
+  "ok": true,
+  "why": "2 of 3"
+ },
+ {
+  "id": "odds-home-high",
+  "page": "/odds/",
+  "quote": "That's a little more than home teams have actually won lately",
+  "ok": true,
+  "why": "0.569 vs 0.539"
+ },
+ {
+  "id": "refs-swing-dpi",
+  "page": "/refs/",
+  "quote": "were defensive pass interference",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "id": "team-luck-stats",
+  "page": "/teams/",
+  "quote": "barely carry over</a> from one half of a season to the next",
+  "ok": true,
+  "why": ""
+ }
+]

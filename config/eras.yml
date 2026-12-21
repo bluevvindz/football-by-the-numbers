@@ -1,0 +1,17 @@
+# Eras every test is reported by (the regimes rule). Change here, nowhere else.
+- name: "1999–2010"
+  from: 1999
+  to: 2010
+  note: "16-game seasons, kickoffs from the 30"
+- name: "2011–2019"
+  from: 2011
+  to: 2019
+  note: "new labor deal, kickoffs from the 35, longer extra points from 2015"
+- name: "2020"
+  from: 2020
+  to: 2020
+  note: "empty or near-empty stadiums"
+- name: "2021 on"
+  from: 2021
+  to: 2099
+  note: "17-game seasons, new kickoff rules in 2024 and 2025"
