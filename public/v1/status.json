@@ -1,0 +1,18 @@
+{
+  "run_at": "2026-12-26T16:41:53+00:00",
+  "status": "ok",
+  "gate": "passed",
+  "published": true,
+  "failed_sources": [],
+  "stale": [],
+  "sources": {
+    "nflverse": {
+      "status": "ok",
+      "rows": 263039
+    },
+    "openmeteo": {
+      "status": "ok",
+      "rows": 9
+    }
+  }
+}
