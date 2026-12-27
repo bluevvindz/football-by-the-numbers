@@ -9,6 +9,10 @@ export const SITE = {
   repo: 'https://github.com/bluevvindz/football-by-the-numbers',
 };
 
+// The picture shown when any page is shared (src/og.png, drawn from src/og.html). Without it, LinkedIn and
+// others pick a random image off the page, such as a team logo.
+export const SHARE = { path: '/og.png', alt: 'Lucky or Good: which football records hold up, and which ones got the bounces?' };
+
 // Team logos: ONE switch. On = logos load at runtime from ESPN's image server (never stored in this repo).
 // Off = team-colour badges everywhere. Flip to false if anyone asks us to take them down.
 export const LOGOS = true;

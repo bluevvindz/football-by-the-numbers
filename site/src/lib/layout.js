@@ -1,4 +1,4 @@
-import { LOGOS, NAV, SITE, niceDate } from './site.js';
+import { LOGOS, NAV, SHARE, SITE, niceDate } from './site.js';
 import { esc } from './charts.js';
 
 const CSS = `
@@ -219,7 +219,9 @@ export function page({ path, title, description, body, d, gd, og, bleed }) {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(full)}</title><meta name="description" content="${esc(description)}"><meta name="theme-color" content="#0a110d">
 <link rel="canonical" href="${SITE.url}${path}"><meta property="og:title" content="${esc(og || full)}"><meta property="og:description" content="${esc(description)}">
-<meta property="og:type" content="website"><meta property="og:url" content="${SITE.url}${path}"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:type" content="website"><meta property="og:url" content="${SITE.url}${path}"><meta property="og:site_name" content="${esc(SITE.name)}">
+<meta property="og:image" content="${SITE.url}${SHARE.path}"><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${esc(SHARE.alt)}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${SITE.url}${SHARE.path}"><meta name="twitter:image:alt" content="${esc(SHARE.alt)}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>${CSS}</style>${themeScript(colors)}</head><body data-logos="${LOGOS ? 1 : 0}">

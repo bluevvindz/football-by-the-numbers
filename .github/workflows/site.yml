@@ -90,6 +90,13 @@ jobs:
         with: {sparse-checkout: site/scripts}
       - uses: actions/setup-node@v4
         with: {node-version: 22}
+      - name: Check the share picture (what LinkedIn and others show for a link)
+        env: {PAGE_URL: "${{ needs.deploy.outputs.page_url }}"}
+        run: |
+          set -euo pipefail
+          tag=$(curl -fsSL "$PAGE_URL?og=$GITHUB_RUN_ID" | grep -o '<meta property="og:image" content="[^"]*"' | sed 's/.*content="//;s/"$//')
+          curl -fsSL -o "$RUNNER_TEMP/og.png" -w '%{url_effective} %{http_code} %{content_type}\n' "$tag"
+          cmp "$RUNNER_TEMP/og.png" site/src/og.png && echo "live share picture matches the repo"
       - name: Check the live site
         id: check
         run: |
