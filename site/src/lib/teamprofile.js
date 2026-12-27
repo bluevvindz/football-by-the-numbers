@@ -74,11 +74,11 @@ export function profileSections(d, code, gd) {
   }).join('') : '';
   add('ranks', 'Where they rank', `<h2 id="ranks">Where they rank</h2>
 <div class="grid2"><div class="card ranks"><h3>Best ranks</h3><ul>${best.map(chip).join('')}</ul></div><div class="card ranks"><h3>Worst ranks</h3><ul>${worst.map(chip).join('')}</ul></div></div>
-<p class="how">Each tick is a team; the big one is the ${name}. Further right is better, and #1 is best. Tap any stat for what it means, how well it carries over, and all 32 teams.</p>
+<p class="how">Each tick is a team; the big one is the ${name}. Further right is better, and #1 is best. Tap any stat for what it means, how well it carries over, and the whole league's ranking.</p>
 <div class="grid2 strips"><div><h3>Offense</h3>${group('Offense')}</div><div><h3>Defense</h3>${group('Defense')}</div>
 <div><h3>Turnovers and close games</h3>${group('Bounces')}<p class="dim sm">These count in the standings, but they say little about the games to come: tap one to see how weakly it carries over.</p></div>
-<div><h3>Habits</h3>${group('Habits')}${charted}<p class="dim sm">How they play, not how well: further right means more often (for penalties, fewer).${charted ? ' Play action, motion, screens, RPOs and blitzes: FTN Data via nflverse, CC BY-SA 4.0.' : ''}</p></div></div>
-<p class="dim sm">Carry-over compares every team's first and second half of a season, ${P.carry_from} to ${P.carry_to}, against that season's league average: 1 means it repeats exactly, 0 not at all.</p>`);
+<div><h3>Habits</h3>${group('Habits')}${charted}<p class="dim sm">How they like to play: further right means more often, and 1st means the most. Penalties are the exception: further right means fewer, and #1 has the fewest.${charted ? ' Play action, motion, screens, RPOs and blitzes: FTN Data via nflverse, CC BY-SA 4.0.' : ''}</p></div></div>
+<p class="dim sm">Carry-over compares every team's first and second half of a season, ${P.carry_from} to ${P.carry_to}, against that season's league average: 1 means the first half perfectly predicts the second, 0 means it says nothing. 2020 counts in the overall number but is not shown as an era. <a href="/lucky/">Lucky or good?</a> averages whole games instead of pooling plays, so its numbers can differ slightly.</p>`);
 
   const byId = Object.fromEntries(d.games.map(g => [g.game_id, g]));
   const gs = me.games.map(([id, net]) => {
@@ -107,10 +107,11 @@ ${K ? `<div><h3>Field goals</h3>${table(['Distance', 'Made', `League since ${KL.
   const H = me.history, full = H.filter(h => h[0] <= m.last_full_season), games = h => h[1] + h[2] + h[3];
   if (full.length >= 5) {
     const r = h => rec({ w: h[1], l: h[2], t: h[3] }), gap = h => (h[4] - h[5]) * games(h);
+    const years = h => full.filter(x => x[4] === h[4]).map(x => x[0]).join(', ');
     const top = full.reduce((a, b) => b[4] > a[4] ? b : a), low = full.reduce((a, b) => b[4] < a[4] ? b : a);
     const lucky = full.reduce((a, b) => gap(b) > gap(a) ? b : a), un = full.reduce((a, b) => gap(b) < gap(a) ? b : a);
     add('history', `Since ${full[0][0]}`, `<h2 id="history">Every season since ${full[0][0]}</h2>
-<p>Best record: ${r(top)} in ${top[0]}. Worst: ${r(low)} in ${low[0]}. They most outran their scoring in ${lucky[0]} (${r(lucky)}, ${fmt(gap(lucky), 1)} wins more than their points predict) and most fell short of it in ${un[0]} (${r(un)}, ${fmt(-gap(un), 1)} fewer).</p>
+<p>${H[H.length - 1][0] > m.last_full_season ? 'Before this season, their best' : 'Their best'} record since ${full[0][0]} was ${r(top)} (${years(top)}) and their worst ${r(low)} (${years(low)}). In those years they most outran their scoring in ${lucky[0]} (${r(lucky)}, ${fmt(gap(lucky), 1)} wins more than their points predict) and most fell short of it in ${un[0]} (${r(un)}, ${fmt(-gap(un), 1)} fewer).</p>
 ${lines([{ name: 'Games won', cls: 'b', points: H.map(h => [h[0], +(h[4] * 100).toFixed(1)]) }, { name: 'Points predict', cls: 'c', points: H.map(h => [h[0], +(h[5] * 100).toFixed(1)]) }],
     { yLabel: 'Share of games won (%)', eras: m.eras, fmt: v => `${v}%`, yMin: 0, yMax: 100 })}
 ${viewData(['Season', 'Record', 'Points predict'], [...H].reverse().map(h => [h[0], r(h), `${fmt(h[5] * games(h), 1)} wins`]))}

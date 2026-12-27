@@ -91,24 +91,27 @@ export const CLAIMS = [
       return [recent.length >= 3 && p > w, `${p.toFixed(3)} vs ${w.toFixed(3)}`]; } },
   { id: 'refs-swing-dpi', page: '/refs/', quote: 'were defensive pass interference',
     test: d => { const S = d.refs.swings; return [S.games_20 > 0 && S.games_20 <= S.games && S.flags_10_pi <= S.flags_10 && S.flags_10_pi > S.flags_10 / 3, ''] ; } },
-  { id: 'team-weak-carry', page: '/teams/', optional: d => !d.profiles, quote: 'they say little about the games to come: tap one to see how weakly it carries over',
+  { id: 'team-weak-carry', page: '/teams/', has: 'id="ranks"', quote: 'they say little about the games to come: tap one to see how weakly it carries over',
     test: d => { const x = d.profiles.stats.filter(s => s.group === 'Bounces'), worst = Math.max(...x.flatMap(s => [s.carry.all, ...Object.values(s.carry.by_era)].map(Math.abs)));
       return [x.length === 3 && worst < 0.25, `largest carry-over ${worst}`]; } },
-  { id: 'team-efficient-wins', page: '/teams/', optional: d => !d.profiles, quote: 'The team that gained more expected points per play has won',
+  { id: 'team-efficient-wins', page: '/teams/', has: 'id="outplayed"', quote: 'The team that gained more expected points per play has won',
     test: d => { const e = d.profiles.efficient_wins; return [e.games > 5000 && e.share > 0.75 && e.share < 0.95, `${e.share} of ${e.games}`]; } },
-  { id: 'team-all-32', page: '/teams/', optional: d => !d.profiles, quote: 'and all 32 teams',
-    test: d => { const bad = d.profiles.stats.filter(s => Object.keys(s.values).length !== 32 || Math.min(...Object.values(s.values).map(v => v[1])) !== 1); return [!bad.length, bad.map(s => s.key).join(', ')]; } },
+  { id: 'team-ranks', page: '/teams/', has: 'id="ranks"', quote: "and the whole league's ranking",
+    test: d => { const bad = d.profiles.stats.filter(s => { const r = Object.values(s.values).map(v => v[1]); return r.length > 32 || (r.length && (Math.min(...r) !== 1 || Math.max(...r) > r.length)); }); return [!bad.length, bad.map(s => s.key).join(', ')]; } },
   { id: 'team-luck-stats', page: '/teams/', quote: 'barely carry over</a> from one half of a season to the next',
     test: d => [d.teams.standings.length === 32 && Math.abs(stat(d, 'Turnover margin').all) < 0.25 && Math.abs(stat(d, 'Share of fumbles recovered').all) < 0.1, ''] },
 ];
 
-// A quote must appear on its page (or, for /teams/, on every team page).
+// A quote must appear on its page (or, for /teams/, on every team page, or every one with the section named in `has`).
 export function runClaims(d, pages) {
   const text = p => p.body.replace(/\s+/g, ' ');
   return CLAIMS.map(c => {
-    const targets = c.page === '/teams/' ? pages.filter(p => p.path.startsWith('/teams/')) : pages.filter(p => p.path === c.page);
+    const all = c.page === '/teams/' ? pages.filter(p => p.path.startsWith('/teams/')) : pages.filter(p => p.path === c.page);
+    // `has`: only pages that carry that section (a team that hasn't played yet has no profile)
+    const targets = c.has ? all.filter(p => p.body.includes(c.has)) : all;
+    if (c.has && !targets.length) return { ...c, ok: true, why: 'section not shown yet' };
     const present = targets.length > 0 && targets.every(p => text(p).includes(c.quote));
-    if (!present && !(typeof c.optional === 'function' ? c.optional(d) : c.optional)) return { ...c, ok: false, why: 'quote not found on page (reworded? update the quote here)' };
+    if (!present && !c.optional) return { ...c, ok: false, why: 'quote not found on page (reworded? update the quote here)' };
     if (!present) return { ...c, ok: true, why: 'optional sentence not shown' };
     let ok, why;
     try { [ok, why] = c.test(d); } catch (e) { ok = false; why = `test error: ${e.message}`; }
