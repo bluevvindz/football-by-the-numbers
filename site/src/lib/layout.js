@@ -111,7 +111,15 @@ select{min-height:44px;border-radius:10px;border:1px solid var(--line);backgroun
 .teamhead{display:flex;align-items:center;gap:16px;margin:0 0 8px}.teamhead .badge{width:72px;height:72px;font-size:22px;border-width:4px}.teamhead h1{margin:0}
 footer{border-top:1px solid var(--line);padding:24px 0 40px;font-size:13px;color:var(--dim)}
 footer p{max-width:none}
-.toc{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}.toc a{font-size:14px}
+.strips{gap:20px 40px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}.ranks small{color:var(--dim)}.strips h3{margin-bottom:4px}
+.strip{border-bottom:1px solid var(--faint)}.strip summary{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) 3.6em 3.4em;gap:10px;align-items:center;min-height:44px;cursor:pointer;list-style:none;font-size:14px;line-height:1.25}
+.strip summary::-webkit-details-marker{display:none}.strip summary:hover .sl,.strip[open] .sl{color:var(--accent)}
+.st{position:relative;height:22px;margin:0 6px}.st::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px solid var(--line)}
+.st i{position:absolute;top:6px;bottom:6px;width:2px;margin-left:-1px;background:var(--dim);opacity:.55}.st b{position:absolute;top:0;bottom:0;width:8px;margin-left:-4px;border-radius:3px;background:var(--accent);box-shadow:0 0 0 2px var(--bg)}
+.sv{text-align:right;font-variant-numeric:tabular-nums}.srk{text-align:right;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:13px}
+.sd{padding:0 0 14px;font-size:13.5px}.sd p{margin:0 0 8px;color:var(--dim)}.sd ol{list-style:none;margin:0;padding:0;columns:3 130px;column-gap:18px}.sd li{display:flex;gap:6px;break-inside:avoid;padding:1px 0}.sd li span{color:var(--dim);min-width:1.6em;text-align:right}.sd li em{margin-left:auto;font-style:normal;font-variant-numeric:tabular-nums}.sd li.me{font-weight:800;color:var(--accent)}
+.ranks ul{list-style:none;margin:0;padding:0}.ranks li{display:flex;gap:12px;align-items:baseline;padding:3px 0}.ranks li b{font-family:"Big Shoulders Display",Impact;font-weight:900;font-size:30px;line-height:1;min-width:1.9em}.ranks h3{margin-top:0}
+.toc{display:flex;flex-wrap:wrap;gap:8px 16px;margin:14px 0 0}.toc a{font-size:14px}
 .wpbox{min-height:180px}
 /* the luck field */
 .hero{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:22px;align-items:start;margin-top:18px}

@@ -5,7 +5,7 @@ import pandas as pd
 import yaml
 
 from fbn import analysis as A
-from fbn import gameday, load
+from fbn import gameday, load, profile
 from fbn import model as M
 from fbn.core import CONFIG_DIR, log, utcnow
 
@@ -84,6 +84,7 @@ def build() -> dict:
         "refs": A.refs(con, g, officials, season, last_full),
         "tendencies": A.tendencies(con, season),
         "market": A.market(gw, E) if LINES else None,
+        "profiles": profile.build(con, g, season, last_full, E),
         "wp": A.wp_charts(con, season),
     }
     res["gameday"] = gameday.build(con, res, season)
