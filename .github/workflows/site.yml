@@ -87,7 +87,7 @@ jobs:
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - uses: actions/checkout@v4
-        with: {sparse-checkout: site/scripts}
+        with: {sparse-checkout: "site/scripts\nsite/src"}
       - uses: actions/setup-node@v4
         with: {node-version: 22}
       - name: Check the live site
@@ -97,6 +97,17 @@ jobs:
           "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium >/dev/null
           PW_DIR="$RUNNER_TEMP/pw" SITE="${{ needs.deploy.outputs.page_url }}" EXPECT="${{ github.run_id }}-${{ github.run_attempt }}" OUT="$RUNNER_TEMP/live-check" \
             node site/scripts/live-check.mjs 2>&1 | tee "$RUNNER_TEMP/live.log"; exit "${PIPESTATUS[0]}"
+      - name: Check the share picture (what LinkedIn and others show for a link)
+        id: share
+        if: always()
+        env: {PAGE_URL: "${{ needs.deploy.outputs.page_url }}"}
+        run: |
+          set -euo pipefail
+          trap 'echo "::error::the picture shown for shared links is missing or not the one in the repo" | tee -a "$RUNNER_TEMP/live.log"' ERR
+          tag=$(curl -fsSL "$PAGE_URL?og=$GITHUB_RUN_ID" | grep -o '<meta property="og:image" content="[^"]*"' | sed 's/.*content="//;s/"$//')
+          curl -fsSL -o "$RUNNER_TEMP/og.png" -w '%{url_effective} %{http_code} %{content_type}\n' "$tag?og=$GITHUB_RUN_ID"
+          cmp "$RUNNER_TEMP/og.png" site/src/og.png
+          echo "live share picture matches the repo"
       - uses: actions/upload-artifact@v4
         if: failure()
         with: {name: live-check, path: "${{ runner.temp }}/live-check", if-no-files-found: ignore}
@@ -105,11 +116,11 @@ jobs:
         run: |
           gh api -X POST "repos/$REPO/labels" -f name=live-check -f color=d73a4a >/dev/null 2>&1 || true
           open=$(gh api "repos/$REPO/issues?labels=live-check&state=open" --jq '.[0].number // empty')
-          if [ "${{ steps.check.outcome }}" = "failure" ]; then
+          if [ "${{ steps.check.outcome }}" = "failure" ] || [ "${{ steps.share.outcome }}" = "failure" ]; then
             body="The live site check failed after this deploy, so the new build may be showing a problem to visitors. Problems:"$'\n\n```\n'"$(grep -E '^(::error::|  )' "$RUNNER_TEMP/live.log" | head -40)"$'\n```\n\n'"Run (screenshots in the live-check artifact): $RUN_URL"
             if [ -z "$open" ]; then gh api -X POST "repos/$REPO/issues" -f title="Live site check failed" -f body="$body" -f 'labels[]=live-check' >/dev/null
             else gh api -X POST "repos/$REPO/issues/$open/comments" -f body="$body" >/dev/null; fi
-          elif [ "${{ steps.check.outcome }}" = "success" ] && [ -n "$open" ]; then
+          elif [ "${{ steps.check.outcome }}" = "success" ] && [ "${{ steps.share.outcome }}" = "success" ] && [ -n "$open" ]; then
             gh api -X POST "repos/$REPO/issues/$open/comments" -f body="Passed again: $RUN_URL. Closing." >/dev/null
             gh api -X PATCH "repos/$REPO/issues/$open" -f state=closed >/dev/null
           fi

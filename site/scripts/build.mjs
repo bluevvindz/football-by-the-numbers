@@ -26,6 +26,7 @@ const write = (p, s) => { mkdirSync(dirname(p), { recursive: true }); writeFileS
 for (const p of pages) write(join(out, p.path, 'index.html'), page({ ...p, d, gd }));
 copyFileSync('src/client.js', join(out, 'client.js'));
 copyFileSync('src/gameday.js', join(out, 'gameday.js'));
+copyFileSync('src/og.png', join(out, 'og.png'));
 mkdirSync(join(out, 'data'), { recursive: true });
 for (const f of ['wp.json', 'predictions.json', 'site.json', 'gameday.json']) if (existsSync(pub(f))) copyFileSync(pub(f), join(out, 'data', f));
 write(join(out, '404.html'), page({ path: '/404/', title: 'Not found', description: 'Page not found', d, gd, body: '<h1>Nothing here</h1><p><a href="/">Back to this season →</a></p>' }));
