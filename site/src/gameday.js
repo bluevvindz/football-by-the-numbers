@@ -66,7 +66,7 @@ const GOOD = 0.25;   // net EPA per play that reaches the sideline
 function verdict(over, net) {
   const ls = luckState(over), lucky = ls === 'lk', unlucky = ls === 'ul', good = net >= GOODP, bad = net <= -GOODP;
   if (good && unlucky) return ['Good, and better than its record', 'ul'];
-  if (good && lucky) return ['Good, and a little lucky too', 'lk'];
+  if (good && lucky) return [over >= 2 ? 'Good, and lucky too' : 'Good, and a little lucky too', 'lk'];
   if (good) return ['Good, and its record is about right', ''];
   if (bad && lucky) return ['Lucky: record is better than its play', 'lk'];
   if (bad && unlucky) return ['Struggling, and unlucky on top', 'ul'];
@@ -96,7 +96,7 @@ function drawField() {
     el.title = `${T[o.t].name}, through Week ${w}: ${s[o.t].w}-${s[o.t].l}${s[o.t].t ? '-' + s[o.t].t : ''}, ${o.over >= 0 ? '+' : ''}${o.over.toFixed(1)} wins vs scoring, ${o.net >= 0 ? '+' : ''}${o.net.toFixed(2)} points per play. ${verdict(o.over, o.net)[0]}.`;
   }
   const groups = [['Better than their record', p => p.net >= GOODP && luckState(p.over) === 'ul'], ['Records ahead of their play', p => p.net < GOODP && luckState(p.over) === 'lk']];
-  $('#vlist').innerHTML = groups.map(([h, f]) => { const g = pts.filter(f).sort((a, b) => Math.abs(b.over) - Math.abs(a.over)); return `<div><h3>${h}</h3><p class="dim sm">${g.length ? g.map(p => `<button class="lnk" type="button" data-t="${p.t}">${esc(T[p.t].nickname)}</button> ${s[p.t].w}-${s[p.t].l}`).join(' · ') : 'None right now.'}</p></div>`; }).join('');
+  $('#vlist').innerHTML = groups.map(([h, f]) => { const g = pts.filter(f).sort((a, b) => Math.abs(b.over) - Math.abs(a.over)); return `<div><h3>${h}</h3><p class="dim sm">${g.length ? g.map(p => `<button class="lnk" type="button" data-t="${p.t}">${esc(T[p.t].nickname)}</button> ${s[p.t].w}-${s[p.t].l}${s[p.t].t ? `-${s[p.t].t}` : ''}`).join(' · ') : 'None right now.'}</p></div>`; }).join('');
 }
 if (pitch) new ResizeObserver(() => drawField()).observe(pitch);
 let sel = T[fav] ? fav : D.teams.slice().sort((a, b) => b.over - a.over)[0].team;

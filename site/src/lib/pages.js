@@ -1,6 +1,7 @@
 // Every page. Sentences built from numbers update themselves; fixed sentences that depend on the data
 // are guarded in claims.js (their exact wording is quoted there, so rewording here fails the build).
 import { bars, calibration, divBars, esc, lines, scatter, table, viewData } from './charts.js';
+import { profileSections } from './teamprofile.js';
 import { LOGOS, SITE, asOf, fmt, niceDate, pct, rec, repeatWord, shortDate, signed, teamIndex } from './site.js';
 
 export const badge = (g, size) => {
@@ -420,7 +421,7 @@ export function team(d, code, gd) {
     return [g.week, `${home ? 'vs' : 'at'} <a href="${hrefTeam(opp)}">${esc(nick(T, opp))}</a>`, done ? res : `<span class="dim">${esc(shortDate(g.day))}</span>`, prob(pWin),
       done ? `<button class="wpbtn" type="button" data-game="${g.game_id}" data-home="${g.home}" data-away="${g.away}">Where it turned</button>` : ''];
   });
-  const over = s ? s.over : 0;
+  const over = s ? s.over : 0, prof = profileSections(d, code, gd);
   const body = `
 ${(() => { const g = gdTeam(gd, code); return `<section class="bleed teamtop"${g && g.c1 ? ` style="background:linear-gradient(100deg,color-mix(in srgb,${esc(g.c1)} 75%,#050806),color-mix(in srgb,${esc(g.c1)} 35%,#050806) 70%);border-bottom:5px solid ${esc(g.c2)}"` : ''}><div class="wrap">
 <div class="kicker" style="color:#fff">${m.season} season · ${asOf(m)}</div>
@@ -434,10 +435,12 @@ ${sim ? `<div class="card"><div class="stat">${sim.playoffs > 0.995 ? '>99%' : s
 </div>
 ${nextG ? `<p>Next: ${nextG.home === code ? 'vs' : 'at'} ${esc(teamName(T, nextG.home === code ? nextG.away : nextG.home))}, ${esc(shortDate(nextG.day))}. Our model gives the ${esc(t.nickname)} ${prob(nextG.home === code ? nextG.p_home : 1 - nextG.p_home)}.</p>` : ''}
 ${s ? `<p>Turnover margin ${s.to_margin > 0 ? '+' : ''}${s.to_margin}${s.fum_rec != null ? `; they have recovered ${pct(s.fum_rec)} of fumbles on running and passing plays in their games` : ''}. Those two numbers <a href="/lucky/">barely carry over</a> from one half of a season to the next.</p>` : ''}
-<h2>Games</h2>
-${table(['Week', 'Opponent', 'Result', 'Pre-game chance', ''], rows)}
+${prof.toc}
+${prof.body}
+<h2 id="games">Games</h2>
+${table(['Week', 'Opponent', 'Result', `${esc(T[code].nickname)}' chance before kickoff`, ''], rows)}
 <div id="wp" class="card wpbox" hidden data-team="${code}"></div>
-<p class="src">Pre-game chance: our model's number before kickoff (for past games, from ratings as they stood then). Win probability inside games: the nflverse model.</p>`;
+<p class="src">Chance before kickoff: our model's number before kickoff (for past games, from ratings as they stood then). Win probability inside games: the nflverse model.</p>`;
   return { path: hrefTeam(code), title: `${t.name}: record vs scoring, playoff odds`, body,
     description: s ? `${t.name} are ${rec(s)} in ${m.season}, ${signed(over)} wins vs what their scoring predicts. Playoff odds, game-by-game win chances and where each game turned.` : t.name };
 }
