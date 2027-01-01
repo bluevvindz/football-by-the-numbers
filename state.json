@@ -1,0 +1,39 @@
+{
+  "sources": {
+    "nflverse": {
+      "consecutive_failures": 0,
+      "detail": {
+        "officials": 55431,
+        "pbp_fetched": [
+          2025,
+          2026
+        ],
+        "players": 26515,
+        "schedules": 7548,
+        "season": 2026,
+        "teams": 36
+      },
+      "last_attempt_at": "2027-01-01T16:57:12+00:00",
+      "last_data_date": "2026-12-31",
+      "last_error": null,
+      "last_success_at": "2027-01-01T16:57:14+00:00",
+      "rows": 268112,
+      "status": "ok"
+    },
+    "openmeteo": {
+      "consecutive_failures": 0,
+      "detail": {
+        "backfill_complete": true,
+        "calls_used": 1,
+        "locations": 1,
+        "new_games": 1
+      },
+      "last_attempt_at": "2027-01-01T16:57:14+00:00",
+      "last_data_date": "2026-12-26",
+      "last_error": null,
+      "last_success_at": "2027-01-01T16:57:17+00:00",
+      "rows": 1,
+      "status": "ok"
+    }
+  }
+}

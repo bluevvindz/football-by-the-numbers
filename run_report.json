@@ -1,0 +1,67 @@
+{
+  "run_at": "2027-01-01T16:57:12+00:00",
+  "published": true,
+  "ingest": {
+    "nflverse": {
+      "status": "ok",
+      "rows": 268112,
+      "detail": {
+        "schedules": 7548,
+        "officials": 55431,
+        "teams": 36,
+        "players": 26515,
+        "pbp_fetched": [
+          2025,
+          2026
+        ],
+        "season": 2026
+      }
+    },
+    "openmeteo": {
+      "status": "ok",
+      "rows": 1,
+      "detail": {
+        "new_games": 1,
+        "calls_used": 1,
+        "backfill_complete": true,
+        "locations": 1
+      }
+    }
+  },
+  "load": {
+    "schedules": 7548,
+    "players": 26515,
+    "teams": 36,
+    "officials": 55431,
+    "pbp": 1321568,
+    "ftn": 225756
+  },
+  "completeness": [],
+  "headline": {
+    "season": 2026,
+    "through_week": 17,
+    "model": {
+      "games": 5656,
+      "picked": 5656,
+      "right": 3635,
+      "accuracy": 0.6427,
+      "brier": 0.2189,
+      "brier_games": 5656
+    },
+    "market": null
+  },
+  "checks": [],
+  "gate": "passed",
+  "export": {
+    "files": [
+      "site.json",
+      "wp.json",
+      "gameday.json",
+      "predictions.json"
+    ],
+    "games_logged": 18
+  },
+  "stale": [],
+  "status": "ok",
+  "failed_sources": []
+}
